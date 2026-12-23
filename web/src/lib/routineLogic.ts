@@ -1,12 +1,9 @@
 import type { PlanEntryInput, PlanItem, RoutineExercise, RoutineInput, WorkoutSet } from '../api/types'
-import { formatLoad } from './format'
 import { groupByExercise } from './workoutLogic'
 
 // Pure logic for routines and the workout screen, kept apart from the components so it can be unit-tested.
 
-export const WEIGHT_STEP_KG = 2.5
 const MAX_WEIGHT_KG = 9999.99
-const MAX_REPS = 1000
 
 export const ROUTINE_NAME_MAX = 60
 export const ROUTINE_MAX_REPS = 100
@@ -39,10 +36,16 @@ export const rowKey = (exerciseId: number, setIndex: number) => `${exerciseId}:$
 /**
  * Prefill: exactly the same set of the last workout. A set beyond those repeats what was just logged today, and
  * a first time starts empty. Nothing is ever added on top; progressing is the lifter's own call.
+ *
+ * Once a set was done with another weight than last time, the open ones follow it. The screen carries a changed
+ * weight on while it is open, but phones close apps in the background, and then only the logged sets remember it.
  */
 export function prefillRow(item: PlanItem, setIndex: number, logged: WorkoutSet[]): RowValues {
-  const source = item.lastSets[setIndex] ?? logged.at(-1) ?? item.lastSets.at(-1)
-  if (source) return { weight: String(source.weightKg), reps: String(source.reps) }
+  const doneToday = logged.at(-1)
+  const source = item.lastSets[setIndex] ?? doneToday ?? item.lastSets.at(-1)
+  const sameSetLastTime = item.lastSets[logged.length - 1]
+  const changed = doneToday && sameSetLastTime && doneToday.weightKg !== sameSetLastTime.weightKg
+  if (source) return { weight: String(changed ? doneToday.weightKg : source.weightKg), reps: String(source.reps) }
   return { weight: item.bodyweight ? '0' : '', reps: item.targetReps === null ? '' : String(item.targetReps) }
 }
 
@@ -107,13 +110,6 @@ function usualReps(sets: WorkoutSet[]): number | undefined {
 export const planFromSets = (sets: WorkoutSet[]): PlanEntryInput[] =>
   groupByExercise(sets).map((group) => ({ exerciseId: group.exerciseId, sets: group.sets.length, targetReps: usualReps(group.sets) ?? null }))
 
-/** "80 kg × 8 · 8 · 6", with the weight repeated only where it changes: "80 kg × 8 · 85 kg × 6" */
-export function lastSetsText(item: Pick<PlanItem, 'lastSets' | 'bodyweight'>): string {
-  return item.lastSets
-    .map((set, i) => (i > 0 && item.lastSets[i - 1].weightKg === set.weightKg ? String(set.reps) : `${formatLoad(set.weightKg, item.bodyweight)} × ${set.reps}`))
-    .join(' · ')
-}
-
 /**
  * Changing a row also changes the rows after it: lifters mostly keep the new weight for the remaining
  * sets, so bumping set 2 to 82.5 kg should not leave set 3 at 80.
@@ -137,13 +133,6 @@ export function stepWeight(weight: string, deltaKg: number): string {
   const current = Number(weight)
   const base = Number.isFinite(current) ? current : 0
   return String(Math.min(MAX_WEIGHT_KG, Math.max(0, Math.round((base + deltaKg) * 100) / 100)))
-}
-
-/** ± on the reps: at least 1, since a set of 0 reps is not a set. */
-export function stepReps(reps: string, delta: number): string {
-  const current = Number(reps)
-  const base = Number.isFinite(current) ? Math.round(current) : 0
-  return String(Math.min(MAX_REPS, Math.max(1, base + delta)))
 }
 
 /** "Bench Press 3×8 · Row 3×10" */

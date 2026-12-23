@@ -5,7 +5,6 @@ import {
   cascadeEdit,
   clampSets,
   clampTargetReps,
-  lastSetsText,
   mergeDuplicates,
   moveTo,
   newRoutineExercise,
@@ -13,7 +12,6 @@ import {
   planFromSets,
   routineFromCards,
   routineSummary,
-  stepReps,
   stepWeight,
   toPlanEntries,
   validateRoutine,
@@ -55,6 +53,11 @@ describe('open rows', () => {
     const [card] = buildCards([bench], [set(1, 80, 8)], {})
     expect(card.rows.map((r) => r.setIndex)).toEqual([1, 2])
     expect(values(card.rows)).toEqual(['80x7', '75x9'])
+  })
+
+  it('follow a weight changed today, also after the app was closed in between', () => {
+    expect(values(buildCards([bench], [set(1, 85, 8)], {})[0].rows)).toEqual(['85x7', '85x9'])
+    expect(values(buildCards([bench], [set(1, 85, 8), set(1, 80, 7)], {})[0].rows)).toEqual(['75x9'])
   })
 
   it('let an extra set repeat the one just done today, not an older one', () => {
@@ -109,10 +112,6 @@ describe('steps', () => {
     expect(stepWeight('1', -2.5)).toBe('0')
     expect(stepWeight('0.1', 0.2)).toBe('0.3')
   })
-  it('keep reps at 1 or more', () => {
-    expect(stepReps('1', -1)).toBe('1')
-    expect(stepReps('', 1)).toBe('1')
-  })
 })
 
 describe('a workout and its routine', () => {
@@ -139,10 +138,6 @@ describe('a workout and its routine', () => {
     expect(plannedSetsFor({ lastSets: [{ weightKg: 1, reps: 1 }] }, { plannedSets: 5 })).toBe(1)
     expect(plannedSetsFor({ lastSets: [] }, { plannedSets: 5 })).toBe(5)
     expect(plannedSetsFor({ lastSets: [] }, undefined)).toBe(3)
-  })
-
-  it('names the weight again only where it changed', () => {
-    expect(lastSetsText(bench)).toMatch(/^80 kg × 8 · 7 · 75 kg × 9$/)
   })
 })
 
