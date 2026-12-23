@@ -824,3 +824,20 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
 
 **Sıradaki adımlar:**
 1. Telefonda dene, sonra README ekran görüntülerini yenile.
+
+## 2026-12-23 — Chrome'suz Android APK (`feature/standalone-apk`)
+
+- `android/twa` yerine `android/standalone`: web dosyaları APK'nın içinde, WebView ile açılıyor; ilk açılışta bile
+  internet, sunucu veya Chrome gerekmiyor. Paket adı ve imza aynı, eskisinin üstüne kurulur (sürüm 2.0).
+  Derleme: `web/` içinde `npm run build:android`, sonra `android/` içinde `./gradlew :standalone:assembleRelease`.
+- WebView'da olmayan paylaşma, dosya kaydı ve ekranı açık tutma `NativeBridge.kt` ↔ `lib/androidShell.ts` ile.
+- **Bedeli:** web'deki değişiklik APK'ya kendiliğinden gelmez, yeni APK gerekir. Eski sürümün Chrome'da duran
+  verisi taşınmaz; kurtarma koduyla gelir.
+- Set ekranı geri bildirimi: hareket adında ok, "Sırada" satırında "Değiştir", boş ağırlıkta "Kaç kg?".
+- Emülatörde denendi: uçak modunda ilk açılış, set kaydı, kapatıp açma, geri tuşu, davet linki, paylaşma, zip kaydı,
+  kamera, eski APK'nın üstüne kurulum. Gerçek telefonda denenmedi.
+- **AÇIK SORUN:** API yayını 25 Kasım'dan beri başarısız (`deployments` kaydı); canlı veritabanı cevap vermiyor, API
+  uyuyunca bir daha açılamadı. Büyük olasılıkla Neon kotası. Imaj yerelde sorunsuz derleniyor.
+
+**Sıradaki adımlar:**
+1. Neon panelinde kota/durum kontrolü; veritabanı açılınca Render'da `liftlog-api` → Manual Deploy.
