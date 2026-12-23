@@ -46,7 +46,6 @@ export function MuscleMapCard() {
   return (
     <section className="muscle-card" aria-labelledby="muscle-card-title" data-testid="muscle-map-card">
       <div className="muscle-card-front">
-        <small className="muscle-card-kicker">{t.muscleMapDays(days)}</small>
         <h2 id="muscle-card-title">{t.muscleMapTitle}</h2>
         <p className="muscle-card-caption">{t.muscleMapCaption}</p>
 

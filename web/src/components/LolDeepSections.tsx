@@ -226,7 +226,7 @@ export function TrendChart({ trend }: { trend: LolDeepStats['trend'] }) {
                   cx={props.cx}
                   cy={props.cy}
                   r={3.5}
-                  fill={props.payload?.win ? 'var(--primary)' : 'var(--error)'}
+                  fill={props.payload?.win ? 'var(--good)' : 'var(--error)'}
                   stroke="var(--surface)"
                   strokeWidth={1.5}
                 />
