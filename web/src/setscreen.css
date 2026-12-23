@@ -756,3 +756,54 @@ input.big-number-value {
   justify-content: space-between;
   margin-top: 6px;
 }
+
+/* ---------- What can be tapped says so ---------- */
+.chevron {
+  display: inline-block;
+  flex: none;
+  margin-left: 0.3em;
+  color: var(--text-muted);
+}
+
+.set-screen-title button {
+  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+.set-screen-title .chevron {
+  width: 0.5em;
+  height: 0.5em;
+}
+
+/* A dotted line under the number, like a blank to fill in */
+button.big-number-value {
+  text-decoration: underline dotted 2px var(--outline);
+  text-underline-offset: 0.1em;
+}
+
+.next-exercise {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.next-exercise-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-exercise-change {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: var(--surface-high);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
