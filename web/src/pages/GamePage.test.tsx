@@ -147,6 +147,25 @@ describe('League tab', () => {
     expect(calls.some((call) => call.path === '/api/v1/lol/players')).toBe(false)
   })
 
+  it('an invite link opens the join sheet with the code in it, and needs no Riot account', async () => {
+    const joined = group([member(1, 'Behlul', null, { owner: true }), member(2, null, null, { you: true })])
+    let inGroup = false
+    const calls = fakeServer({
+      'GET /api/v1/lol/group': () => (inGroup ? jsonResponse(200, joined) : jsonResponse(204, undefined)),
+      'POST /api/v1/lol/group/join': () => {
+        inGroup = true
+        return jsonResponse(200, joined)
+      },
+    })
+    const user = renderGame('/game?view=sport&join=K7QXM-2PFD9')
+
+    expect(await screen.findByLabelText(t.inviteCodeLabel)).toHaveValue('K7QXM-2PFD9')
+    await user.click(screen.getByRole('button', { name: t.join }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: t.groupModeSport })).toHaveAttribute('aria-pressed', 'true')
+    expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/lol/group/join', body: { code: 'K7QXM2PFD9' } })
+  })
+
   it('shows the shared board with my row marked and who has not linked yet', async () => {
     fakeServer({
       'GET /api/v1/lol/group': () =>

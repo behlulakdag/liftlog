@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
@@ -12,7 +13,7 @@ import { ErrorState, MessageState } from '../components/StateViews'
 import { formatKg, formatRecordSet, formatShortDate } from '../lib/format'
 import { t } from '../lib/i18n'
 import { chooseExercise, yDomain } from '../lib/workoutLogic'
-import { ChartIcon } from '../components/Icons'
+import { ChartIcon, PersonIcon } from '../components/Icons'
 
 const WEEKS = 8
 
@@ -99,6 +100,8 @@ export function ProgressPage() {
         <VolumeChart weeks={volume.data} />
       </section>
 
+      <CompareWithFriends />
+
       <h2 className="section-title">{t.allRecords}</h2>
       {records.data.map((record) => (
         <div key={record.exerciseId} className="record-row">
@@ -116,6 +119,23 @@ export function ProgressPage() {
         </div>
       ))}
     </div>
+  )
+}
+
+/** The training comparison lives under the League tab, where someone who does not play would never look for it. */
+function CompareWithFriends() {
+  return (
+    <Link to="/game?view=sport" className="friends-card">
+      <span className="friends-card-people" aria-hidden>
+        <PersonIcon />
+        <PersonIcon />
+      </span>
+      <span className="friends-card-text">
+        <strong>{t.compareWithFriends}</strong>
+        <small>{t.compareWithFriendsBody}</small>
+      </span>
+      <span aria-hidden>›</span>
+    </Link>
   )
 }
 

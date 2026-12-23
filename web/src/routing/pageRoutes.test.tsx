@@ -43,6 +43,13 @@ describe('lazy page routes', () => {
     expect(await screen.findByRole('heading', { name: t.profileTitle })).toBeInTheDocument()
   })
 
+  it('a short invite link leads to the join sheet', async () => {
+    fakeServer({ 'GET /api/v1/lol/group': () => jsonResponse(204, undefined) })
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    renderRoute('/j/K7QXM-2PFD9')
+    expect(await screen.findByLabelText(t.inviteCodeLabel, {}, { timeout: 10_000 })).toHaveValue('K7QXM-2PFD9')
+  })
+
   it('the start page is in the entry chunk and renders without a fallback', () => {
     fakeServer({})
     renderRoute('/')

@@ -56,6 +56,9 @@ describe('invite codes', () => {
     expect(message).toContain('K7QXM-2PFD9')
     expect(message).toContain('https://example.test')
     expect(message).toContain('Duo Queue')
+    // Short enough to read in a chat: one line and the link
+    expect(message.split('\n')).toHaveLength(2)
+    expect(message).toContain('https://example.test/j/K7QXM-2PFD9')
   })
 })
 

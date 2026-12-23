@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router'
+import { replace, type RouteObject } from 'react-router'
 import { RouteError } from '../components/RouteError'
 import { WorkoutsPage } from '../pages/WorkoutsPage'
 import {
@@ -22,6 +22,8 @@ export const pageRoutes: RouteObject[] = [
   { path: '/game/:puuid', element: <LazyLolPlayerPage /> },
   // Two segments after /game, so it never collides with a player's puuid
   { path: '/game/match/:matchId', element: <LazyLolMatchPage /> },
+  // Short invite links: the group view under it opens the join sheet
+  { path: '/j/:code', loader: ({ params }) => replace(`/game?view=sport&join=${encodeURIComponent(params.code ?? '')}`), element: null },
   { path: '/profile', element: <LazyProfilePage /> },
   // Any other address: a page of our own with the bottom nav, not React Router's developer 404
   { path: '*', element: <RouteError notFound /> },
