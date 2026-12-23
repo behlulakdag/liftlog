@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Exercise, Routine } from '../api/types'
 import { ConfirmProvider } from '../components/Confirm'
 import { ToastContext, type ToastOptions } from '../components/contexts'
+import { markFinished } from '../lib/finishedWorkout'
 import { formatKg, formatShortDate } from '../lib/format'
 import { t } from '../lib/i18n'
 import { todayIso } from '../lib/nutrition'
@@ -50,6 +51,7 @@ function renderWorkouts(toast: (o: ToastOptions) => void = () => {}) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -174,7 +176,7 @@ describe('templates when there are no routines yet', () => {
     await user.click(await within(sheet).findByTestId('template-add'))
 
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual(lowerABody))
-    expect(await screen.findByTestId('next-up')).toHaveTextContent(t.templateNames.lowerA)
+    expect(await screen.findByTestId('next-up')).toHaveTextContent(t.templateNames.lowerA.split(' · ').at(-1)!)
     expect(screen.queryByRole('region', { name: t.readyTemplates })).not.toBeInTheDocument()
   })
 
@@ -261,12 +263,70 @@ describe('program cycle', () => {
     expect(cycle).toHaveTextContent(t.cycleRound(1, 4))
     expect(within(cycle).getByRole('button', { name: t.startRoutineNamed('Gün 1 · Üst A') })).toHaveTextContent(t.cycleDone(formatShortDate('2026-11-02')))
     expect(within(cycle).getByRole('button', { name: t.startRoutineNamed('Gün 2 · Alt A') })).toHaveTextContent(t.cycleNext)
-    expect(screen.getByTestId('next-up')).toHaveTextContent('Gün 2 · Alt A')
+    // The part people call the day by is the giant title, its number a quiet line above it
+    expect(within(screen.getByTestId('next-up')).getByRole('heading', { name: 'Alt A' })).toBeInTheDocument()
+    expect(screen.getByTestId('next-up')).toHaveTextContent('Gün 2')
 
     // Any day can be started out of order straight from the track
     await user.click(within(cycle).getByRole('button', { name: t.startRoutineNamed('Gün 3 · Üst B') }))
     expect(await screen.findByText('opened workout 61')).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/api/v1/routines/3/start')?.body).toEqual({ workoutDate: todayIso() })
+  })
+})
+
+describe('the first screen', () => {
+  const plan = [
+    { exerciseId: 1, name: 'Bench', bodyweight: false, plannedSets: 3, targetReps: 8, lastSets: [], lastDate: null },
+    { exerciseId: 2, name: 'Dips', bodyweight: true, plannedSets: 3, targetReps: 10, lastSets: [], lastDate: null },
+  ]
+  const set = (id: number, exerciseId: number, weightKg: number, reps: number) => ({
+    id,
+    exerciseId,
+    exerciseName: exerciseId === 1 ? 'Bench' : 'Dips',
+    setOrder: id,
+    reps,
+    weightKg,
+    rpe: null,
+    newPersonalRecord: false,
+    bodyweight: exerciseId === 2,
+  })
+  const summary = { id: 50, workoutDate: '2026-11-02', notes: 'Push A', setCount: 3, exerciseCount: 2, totalVolumeKg: 1743, routineId: 5 }
+  const server = (workoutDate: string, sets: ReturnType<typeof set>[]) =>
+    fakeServer({
+      'GET /api/v1/workouts': () => jsonResponse(200, { ...emptyPage, content: [{ ...summary, workoutDate }], totalElements: 1, totalPages: 1 }),
+      'GET /api/v1/workouts/50': () => jsonResponse(200, { id: 50, workoutDate, notes: 'Push A', totalVolumeKg: 0, sets, routineId: 5 }),
+      'GET /api/v1/workouts/50/plan': () => jsonResponse(200, plan),
+      'GET /api/v1/routines': () => jsonResponse(200, [push]),
+    })
+
+  it("shows last time's weights and one sentence about it", async () => {
+    server('2026-11-02', [set(1, 1, 80, 8), set(2, 1, 80, 7), set(3, 2, 0, 10)])
+    renderWorkouts()
+    const next = await screen.findByTestId('next-up')
+    await waitFor(() => expect(next).toHaveTextContent(t.lastTimeLine('Bench', `${t.kg('80')} × 8 7`)))
+    const rows = within(next).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent(t.kg('80'))
+    expect(rows[1]).toHaveTextContent(t.bodyweightOnly)
+    expect(screen.getByTestId('next-up-start')).toHaveTextContent(t.startNow)
+  })
+
+  it("offers to continue today's workout while sets are open", async () => {
+    server(todayIso(), [set(1, 1, 80, 8)])
+    const user = renderWorkouts()
+    const button = await screen.findByTestId('continue-workout')
+    expect(screen.getByTestId('next-up')).toHaveTextContent('1 / 3')
+    expect(screen.getByTestId('next-up')).toHaveTextContent(t.setsToGo(5))
+    expect(screen.queryByTestId('next-up-start')).not.toBeInTheDocument()
+    await user.click(button)
+    expect(await screen.findByText('opened workout 50')).toBeInTheDocument()
+  })
+
+  it('moves on to the next one once the workout was closed with Done', async () => {
+    markFinished(50)
+    server(todayIso(), [set(1, 1, 80, 8)])
+    renderWorkouts()
+    expect(await screen.findByTestId('next-up-start')).toBeEnabled()
+    expect(screen.queryByTestId('continue-workout')).not.toBeInTheDocument()
   })
 })
 

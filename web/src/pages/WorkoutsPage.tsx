@@ -16,6 +16,7 @@ import { todayIso } from '../lib/nutrition'
 import { programCycle, type ProgramCycle } from '../lib/programCycle'
 import type { RoutineTemplate } from '../lib/routineTemplates'
 import { NewWorkoutSheet } from './NewWorkoutSheet'
+import { ContinueWorkout, NextWorkout, splitRoutineName, useWorkoutInProgress } from './NextWorkout'
 import { RoutinesSheet } from './RoutinesSheet'
 import { TemplateCards } from './RoutineTemplates'
 import { useStartRoutine } from './useStartRoutine'
@@ -23,7 +24,6 @@ import { DumbbellIcon } from '../components/Icons'
 
 /** Three bars: two weeks back, last week and this one */
 const VOLUME_WEEKS = 3
-const NEXT_UP_EXERCISES = 3
 
 export function WorkoutsPage() {
   const queryClient = useQueryClient()
@@ -86,9 +86,12 @@ export function WorkoutsPage() {
   }
 
   const workouts = query.data?.pages.flatMap((page) => page.content).filter((w) => !pendingDelete.has(w.id)) ?? []
+  const cycle = routines.data ? programCycle(routines.data, workouts) : null
+  const { start, startingId } = useStartRoutine()
+  const inProgress = useWorkoutInProgress(workouts, today)
 
   return (
-    <div className="page">
+    <div className="page home">
       <header className="home-header">
         {/* The tab already says where we are, so the page title is for screen readers and the date shows instead */}
         <h1 className="visually-hidden">{t.workoutsTitle}</h1>
@@ -102,18 +105,32 @@ export function WorkoutsPage() {
               {t.routines}
             </button>
           )}
-          <button className="home-new" onClick={() => setCreating(true)} aria-label={t.newWorkout} data-testid="fab-new-workout">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
         </div>
       </header>
 
-      {volume.data && <WeekHero weeks={volume.data} streakWeeks={streak.data?.weeks ?? 0} />}
+      {inProgress.workout ? (
+        <ContinueWorkout workout={inProgress.workout} onChooseOther={() => setCreating(true)} />
+      ) : cycle ? (
+        <NextWorkout
+          routine={cycle.next}
+          last={workouts.find((workout) => workout.routineId === cycle.next.id)}
+          starting={startingId === cycle.next.id}
+          disabled={startingId !== null || inProgress.checking}
+          onStart={() => start(cycle.next)}
+          onChooseOther={() => setCreating(true)}
+        />
+      ) : (
+        <>
+          {routines.data && <TemplateStrip onSelect={setPreviewTemplate} />}
+          <button className="btn btn-primary btn-block big-btn home-new" onClick={() => setCreating(true)} data-testid="fab-new-workout">
+            {t.newWorkout}
+          </button>
+        </>
+      )}
 
-      {routines.data &&
-        (routines.data.length > 0 ? <ProgramSection routines={routines.data} workouts={workouts} /> : <TemplateStrip onSelect={setPreviewTemplate} />)}
+      {cycle && cycle.steps.length > 1 && <CycleStrip cycle={cycle} startingId={startingId} onStart={start} />}
+
+      {volume.data && <WeekHero weeks={volume.data} streakWeeks={streak.data?.weeks ?? 0} />}
 
       {program.data && <GoalsSection program={program.data} onEdit={() => setEditingProgram(true)} />}
 
@@ -192,19 +209,7 @@ function WeekHero({ weeks, streakWeeks }: { weeks: WeeklyVolume[]; streakWeeks: 
   )
 }
 
-/** Where the program stands (tap a day to start it) and the next routine with a big Start. */
-function ProgramSection({ routines, workouts }: { routines: Routine[]; workouts: WorkoutSummary[] }) {
-  const { start, startingId } = useStartRoutine()
-  const cycle = programCycle(routines, workouts)
-  if (!cycle) return null
-  return (
-    <>
-      {routines.length > 1 && <CycleStrip cycle={cycle} startingId={startingId} onStart={start} />}
-      <NextUpCard routine={cycle.next} starting={startingId === cycle.next.id} disabled={startingId !== null} onStart={() => start(cycle.next)} />
-    </>
-  )
-}
-
+/** Where the program stands; a tap on a day starts it, in order or not. */
 function CycleStrip({ cycle, startingId, onStart }: { cycle: ProgramCycle; startingId: number | null; onStart: (routine: Routine) => void }) {
   return (
     <section className="cycle" aria-label={t.startWithRoutine}>
@@ -222,7 +227,7 @@ function CycleStrip({ cycle, startingId, onStart }: { cycle: ProgramCycle; start
             aria-label={t.startRoutineNamed(step.routine.name)}
           >
             <span className="cycle-track" aria-hidden />
-            <strong>{shortRoutineName(step.routine.name)}</strong>
+            <strong>{splitRoutineName(step.routine.name).title}</strong>
             <small>{stepCaption(step.state, step.doneOn, index, startingId === step.routine.id)}</small>
           </button>
         ))}
@@ -236,41 +241,6 @@ function stepCaption(state: ProgramCycle['steps'][number]['state'], doneOn: stri
   if (state === 'done' && doneOn) return t.cycleDone(formatShortDate(doneOn))
   if (state === 'next') return t.cycleNext
   return t.cycleDay(index + 1)
-}
-
-/** "Day 2 · Lower A" reads as "Lower A" in a narrow cell; a name without " · " stays whole. */
-function shortRoutineName(name: string) {
-  const parts = name.split(' · ')
-  return parts.length > 1 ? parts.slice(1).join(' · ') : name
-}
-
-function NextUpCard({ routine, starting, disabled, onStart }: { routine: Routine; starting: boolean; disabled: boolean; onStart: () => void }) {
-  const shown = routine.exercises.slice(0, NEXT_UP_EXERCISES)
-  const more = routine.exercises.length - shown.length
-  return (
-    <section className="next-up" data-testid="next-up">
-      <div className="next-up-head">
-        <span className="next-up-label">{t.upNext}</span>
-        <h2 className="next-up-name">{routine.name}</h2>
-      </div>
-      {shown.length > 0 && (
-        <ul className="next-up-exercises">
-          {shown.map((exercise) => (
-            <li key={exercise.exerciseId}>
-              <span>{exercise.name}</span>
-              <span className="num muted">
-                {exercise.sets} × {exercise.targetReps}
-              </span>
-            </li>
-          ))}
-          {more > 0 && <li className="muted">{t.moreExercises(more)}</li>}
-        </ul>
-      )}
-      <button className="btn btn-primary btn-block" onClick={onStart} disabled={disabled} data-testid="next-up-start">
-        {starting ? t.starting : t.startNow}
-      </button>
-    </section>
-  )
 }
 
 /** No routines yet: the same spot offers the ready-made templates instead. */
