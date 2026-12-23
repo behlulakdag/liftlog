@@ -187,7 +187,10 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
         )}
       </header>
       <h1 className="set-screen-title" data-length={item.name.length > 26 ? 'long' : item.name.length > 18 ? 'medium' : 'short'}>
-        {item.name}
+        <button type="button" onClick={() => setSheet('list')} disabled={typing} aria-label={item.name} data-testid="switch-exercise">
+          {item.name}
+          <Chevron />
+        </button>
       </h1>
 
       {cardio ? (
@@ -217,8 +220,8 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
           <BigNumber
             key={item.exerciseId}
             value={weight}
-            text={kg === null ? '–' : item.bodyweight ? (kg === 0 ? t.bodyWord : `+${formatKg(kg)}`) : formatKg(kg)}
-            unit={item.bodyweight && !kg ? undefined : 'kg'}
+            text={kg === null ? t.weightPrompt : item.bodyweight ? (kg === 0 ? t.bodyWord : `+${formatKg(kg)}`) : formatKg(kg)}
+            unit={kg === null || (item.bodyweight && !kg) ? undefined : 'kg'}
             label={item.bodyweight ? t.addedWeightKg : t.weightKg}
             typeLabel={t.typeWeight(kg === null ? t.emptyWeight : t.kg(formatKg(kg)))}
             minusLabel={t.lighter(formatKg(gear.stepKg))}
@@ -235,6 +238,7 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
           ) : (
             <button type="button" className="load-text" onClick={() => setSheet('gear')} disabled={!known}>
               {known && loadText(kg, gear, item.name)}
+              {known && <Chevron />}
             </button>
           )}
 
@@ -277,15 +281,18 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
 
       {!typing && (
         <button type="button" className="next-exercise" onClick={() => setSheet('list')} data-testid="open-list">
-          {following ? (
-            <>
-              <span className="muted">{t.nextExercise}</span>
-              {following.item.name}
-            </>
-          ) : (
-            t.lastExercise
-          )}
-          {cardio && undo && <span className="muted"> {t.repsWritten(undo.text)}</span>}
+          <span className="next-exercise-name">
+            {following ? (
+              <>
+                <span className="muted">{t.nextExercise}</span>
+                {following.item.name}
+              </>
+            ) : (
+              t.lastExercise
+            )}
+            {cardio && undo && <span className="muted"> {t.repsWritten(undo.text)}</span>}
+          </span>
+          <span className="next-exercise-change">{t.changeExercises}</span>
         </button>
       )}
 
@@ -320,6 +327,13 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
     </section>
   )
 }
+
+/** Says "this opens something" next to words that would otherwise look like plain text */
+const Chevron = () => (
+  <svg className="chevron" width="0.7em" height="0.7em" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M2 4l4 4 4-4" />
+  </svg>
+)
 
 /** The next exercise with something left to do: after this one first, then whatever was skipped before it. */
 function nextOpen(cards: WorkoutCard[], current: WorkoutCard, isOpen: (card: WorkoutCard) => boolean): WorkoutCard | undefined {

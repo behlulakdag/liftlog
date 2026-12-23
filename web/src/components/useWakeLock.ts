@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { androidShell } from '../lib/androidShell'
 
 /**
  * Keeps the screen on while the set screen is open. Phones otherwise lock during a rest, and a locked iPhone
@@ -6,6 +7,11 @@ import { useEffect } from 'react'
  */
 export function useWakeLock() {
   useEffect(() => {
+    const shell = androidShell()
+    if (shell) {
+      shell.keepScreenOn(true)
+      return () => shell.keepScreenOn(false)
+    }
     if (!('wakeLock' in navigator)) return
     let lock: WakeLockSentinel | null = null
     let gone = false
