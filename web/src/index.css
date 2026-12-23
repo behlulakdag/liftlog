@@ -1,36 +1,38 @@
 /*
- * Calm and mature: a soft charcoal (not pure black) with graded surfaces, one muted green accent, the phone's own
- * system font in sentence case, thin borders and no decorative shadows. Hierarchy comes from size, weight and
- * spacing; the numbers stay the loudest thing on the screen.
+ * Black, off-white and little else: nearly black surfaces without borders, one off-white for everything that acts,
+ * large condensed numbers and titles. Strong colour is kept for what has a colour in the gym (the plates, a machine's
+ * pin) and for data that needs it. There is no light version: the look is the black one, whatever the phone is set to.
  */
 :root {
   color-scheme: dark;
-  --primary: #5cbf83;
-  --on-primary: #08200f;
-  --primary-container: #1b3224;
-  --on-primary-container: #96dcb0;
-  --secondary-container: #2a2b30;
-  --on-secondary-container: #e4e4e7;
-  --tertiary: #79aee0;
-  --bg: #151618;
-  --surface-low: #1a1b1e;
-  --surface: #1f2023;
-  --surface-high: #27282c;
-  --surface-highest: #313237;
-  --text: #ececee;
-  --text-muted: #9b9ca4;
-  --outline: #3b3c42;
-  --outline-variant: #2b2c31;
-  --error: #f07167;
+  --primary: #f4f4f1;
+  --on-primary: #0e0f10;
+  --primary-container: #2a2d2f;
+  --on-primary-container: #f4f4f1;
+  --secondary-container: #1e2022;
+  --on-secondary-container: #f4f4f1;
+  --tertiary: #8fb4ee;
+  /* Better, won, reached: the only place green is used */
+  --good: #6cc08b;
+  --bg: #0e0f10;
+  --surface-low: #131415;
+  --surface: #17191a;
+  --surface-high: #1e2022;
+  --surface-highest: #2a2d2f;
+  --text: #f4f4f1;
+  --text-muted: #a3a5a6;
+  --outline: #4a4d4f;
+  --outline-variant: #26282a;
+  --error: #ef7a6f;
   --on-error: #1a0b09;
-  --scrim: rgb(0 0 0 / 55%);
+  --scrim: rgb(0 0 0 / 65%);
 
   --radius-s: 6px;
-  --radius-m: 10px;
+  --radius-m: 12px;
   --radius-l: 14px;
   --radius-xl: 18px;
-  --font-text: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-text: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --nav-height: 64px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -43,31 +45,6 @@
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --primary: #1f7a45;
-    --on-primary: #ffffff;
-    --primary-container: #d6eedd;
-    --on-primary-container: #124227;
-    --secondary-container: #ebebe8;
-    --on-secondary-container: #17181a;
-    --tertiary: #2f6eab;
-    --bg: #f4f4f2;
-    --surface-low: #fafaf9;
-    --surface: #ffffff;
-    --surface-high: #efefec;
-    --surface-highest: #e4e4e0;
-    --text: #17181a;
-    --text-muted: #63646b;
-    --outline: #c4c4be;
-    --outline-variant: #e1e1dc;
-    --error: #c0392b;
-    --on-error: #ffffff;
-    --scrim: rgb(0 0 0 / 30%);
-  }
 }
 
 *,

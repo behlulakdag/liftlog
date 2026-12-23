@@ -1543,28 +1543,6 @@ body:has(.rest-timer) .toast {
   font-weight: 500;
 }
 
-/* Pastels wash out on a light background; darker siblings of the same hues keep tags readable */
-@media (prefers-color-scheme: light) {
-  [data-muscle='Chest'] {
-    --muscle-color: #d63c3c;
-  }
-  [data-muscle='Back'] {
-    --muscle-color: #1c7ed6;
-  }
-  [data-muscle='Shoulders'] {
-    --muscle-color: #7048e8;
-  }
-  [data-muscle='Legs'] {
-    --muscle-color: #2f9e44;
-  }
-  [data-muscle='Arms'] {
-    --muscle-color: #e8590c;
-  }
-  [data-muscle='Core'] {
-    --muscle-color: #b08900;
-  }
-}
-
 /* ---------- Micro-interactions ---------- */
 /* Press in quickly, spring back out: the release uses the slower overshooting curve */
 .btn,
@@ -1572,7 +1550,10 @@ body:has(.rest-timer) .toast {
 .icon-btn,
 .filter-chip,
 .set-row,
-.exercise-item,
+.exercise-item {
+  transition: transform 0.45s var(--ease-spring), background-color 0.2s;
+}
+
 .btn:active,
 .fab:active,
 .icon-btn:active,
@@ -1583,7 +1564,11 @@ body:has(.rest-timer) .toast {
 }
 
 .set-row:active,
-.exercise-item:active,
+.exercise-item:active {
+  transform: scale(0.98);
+  transition-duration: 0.08s;
+}
+
 .fab-plus {
   display: inline-block;
   transition: transform 0.45s var(--ease-spring);
@@ -5590,7 +5575,7 @@ body:has(.rest-timer) .finish-btn {
 }
 
 /* ---------- Muscle map ---------- */
-/* Warm heat bands, muted to sit with the calm palette; light mode uses deeper siblings so they hold on white */
+/* Warm heat bands, muted to sit with the calm palette */
 :root {
   --map-body: #2b2c31;
   --map-none: #45464d;
@@ -5600,16 +5585,6 @@ body:has(.rest-timer) .finish-btn {
   --map-high: #d4614f;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --map-body: #dcdcd6;
-    --map-none: #b8b8b1;
-    --map-sep: #ffffff;
-    --map-low: #c9a231;
-    --map-mid: #cf7430;
-    --map-high: #c4463a;
-  }
-}
 
 .body-map {
   display: block;
