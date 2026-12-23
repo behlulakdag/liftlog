@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LiftLog</string>
-    <string name="launch_url" translatable="false">https://liftlog-web.onrender.com/</string>
-    <string name="asset_statements" translatable="false">
-        [{
-            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
-            \"target\": {\"namespace\": \"web\", \"site\": \"https://liftlog-web.onrender.com\"}
-        }]
-    </string>
+    <string name="app_name" translatable="false">LiftLog</string>
+    <string name="saved_to_downloads">Saved to Downloads: %1$s</string>
+    <string name="save_failed">Could not save the file</string>
 </resources>

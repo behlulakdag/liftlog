@@ -1,8 +1,11 @@
+import { androidShell, saveWithShell } from './androidShell'
+
 /**
  * Saving a file the app fetched itself (the API needs the bearer token, so a plain link cannot work).
  *
  * - iPhone/iPad: Safari, and above all the home-screen app, ignore or mishandle `<a download>` with a
  *   blob URL, so the file goes to the share sheet instead ("Save to Files", Mail, AirDrop...).
+ * - The Android app: a WebView downloads nothing itself, so the app writes the file.
  * - Everywhere else: a temporary `<a download>` link, the normal browser download. Desktop Chrome can
  *   share files too, but a download is what people expect there.
  */
@@ -34,6 +37,11 @@ function canShareFile(file: File, nav: Navigator): boolean {
 }
 
 export async function saveFile(blob: Blob, filename: string, nav: Navigator = navigator): Promise<SaveOutcome> {
+  const shell = androidShell()
+  if (shell) {
+    await saveWithShell(shell, blob, filename)
+    return 'downloaded'
+  }
   const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' })
   if (isAppleMobile(nav) && canShareFile(file, nav)) {
     try {

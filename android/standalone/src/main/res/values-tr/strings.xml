@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_to_downloads">İndirilenler\'e kaydedildi: %1$s</string>
+    <string name="save_failed">Dosya kaydedilemedi</string>
+</resources>

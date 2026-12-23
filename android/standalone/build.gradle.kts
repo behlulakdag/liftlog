@@ -1,7 +1,7 @@
 import java.util.Properties
 
-// The Android app as a Trusted Web Activity: the live web app, full screen, under its own icon. It has no code of
-// its own, so every web deploy reaches it without a new APK. Signed with the same git-ignored key as :app.
+// The Android app with the web app inside it: it opens without Chrome, a server or a connection. Build the web files
+// first with `npm run build:android` in web/. A change to the web app needs a new APK. Same key as :app.
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -9,6 +9,8 @@ plugins {
 val keystoreProperties = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
+
+val webFiles = rootProject.file("../web/dist-android")
 
 android {
     namespace = "com.behlul.liftlog.web"
@@ -18,9 +20,11 @@ android {
         applicationId = "com.behlul.liftlog.web"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
+
+    sourceSets["main"].assets.directories.add(webFiles.path)
 
     signingConfigs {
         if (!keystoreProperties.isEmpty) {
@@ -42,5 +46,13 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidbrowserhelper)
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.core.ktx)
+    testImplementation(libs.junit)
+}
+
+// An APK without the web files would open to a blank page
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    val index = webFiles.resolve("index.html")
+    doFirst { check(index.exists()) { "Run `npm run build:android` in web/ first" } }
 }

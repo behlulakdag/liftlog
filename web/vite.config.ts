@@ -6,13 +6,14 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }
 
-export default defineConfig({
+// `npm run build:android` puts the files inside the Android app: they are always there, so no service worker
+export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
   plugins: [
     react(),
-    VitePWA({
+    mode !== 'android' && VitePWA({
       // A new deploy activates on the next launch without asking the user
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
@@ -73,4 +74,4 @@ export default defineConfig({
     // Above the 5 s that findBy* may wait (see src/test/setup.ts)
     testTimeout: 15000,
   },
-})
+}))
