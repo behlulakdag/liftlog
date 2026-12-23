@@ -40,8 +40,8 @@ export function GamePage() {
 
   const header = (
     <header className="page-header">
-      <h1 className="page-title">{t.gameTitle}</h1>
-      <p className="page-subtitle">{t.gameSubtitle}</p>
+      <h1 className="page-title">{view === 'sport' ? t.groupSportTitle : t.gameTitle}</h1>
+      <p className="page-subtitle">{view === 'sport' ? t.groupSportSubtitle : t.gameSubtitle}</p>
     </header>
   )
   if (!chosen && group.isPending) return <div className="page">{header}<WorkoutListSkeleton /></div>

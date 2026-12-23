@@ -10,7 +10,7 @@
 }
 
 .page {
-  padding: 0 16px;
+  padding: 0 20px;
   animation: page-in 0.25s var(--ease-out);
 }
 
@@ -26,17 +26,17 @@
   position: relative;
   /* keeps the glow's negative z-index inside the header instead of behind the page */
   isolation: isolate;
-  padding: 24px 4px 12px;
+  padding: 22px 0 16px;
 }
 
 /* A large-title header like iOS: bold, tight, and the subtitle a quiet line under it */
 .page-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 32px;
+  font-size: 52px;
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.4px;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
 }
 
 .page-subtitle {
@@ -74,6 +74,11 @@
   background: var(--surface-high);
 }
 
+/* Pushes the menu to the right edge where a page has no title of its own */
+.top-bar-gap {
+  flex: 1;
+}
+
 /* ---------- Bottom navigation ---------- */
 .bottom-nav {
   position: fixed;
@@ -83,8 +88,7 @@
   z-index: 20;
   display: flex;
   justify-content: center;
-  background: color-mix(in srgb, var(--surface-low) 92%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--bg);
   border-top: 1px solid var(--outline-variant);
   padding-bottom: var(--safe-bottom);
 }
@@ -97,73 +101,18 @@
 }
 
 .nav-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  color: var(--text-muted);
-  text-decoration: none;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.nav-icon {
-  width: 56px;
-  height: 30px;
+  flex: 1 1 auto;
   display: grid;
   place-items: center;
-  border-radius: 15px;
-  transition: background 0.2s;
-}
-
-.nav-item {
-  font-size: 11px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.2s;
 }
 
 .nav-item.active {
   color: var(--text);
-}
-
-.nav-item.active .nav-icon {
-  color: var(--primary);
-}
-
-/* Sliding pill behind the active tab; it sits under the icon row of each equal-width tab */
-.bottom-nav-inner {
-  position: relative;
-}
-
-.nav-indicator {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  width: calc(100% / var(--tab-count));
-  height: 30px;
-  transform: translateX(calc(var(--active-tab) * 100%));
-  transition: transform 0.5s var(--ease-spring);
-  pointer-events: none;
-}
-
-.nav-indicator::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -8px;
-  width: 32px;
-  height: 3px;
-  margin-left: -16px;
-  background: var(--primary);
-}
-
-.nav-item .nav-icon {
-  position: relative;
-  transition: transform 0.4s var(--ease-spring);
-}
-
-.nav-item.active .nav-icon {
-  transform: translateY(-1px) scale(1.08);
 }
 
 /* ---------- Page transitions (View Transitions API) ---------- */
@@ -311,9 +260,9 @@
   right: max(16px, calc((100vw - 560px) / 2 + 16px));
   bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px);
   z-index: 15;
-  height: 52px;
+  height: 56px;
   padding: 0 18px;
-  border-radius: 26px;
+  border-radius: var(--radius-l);
   background: var(--primary);
   color: var(--on-primary);
   font-size: 16px;
@@ -504,44 +453,6 @@
   margin: 4px 4px 26px;
 }
 
-.summary-date {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.summary-volume {
-  color: var(--text-muted);
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.summary-volume strong {
-  color: var(--text);
-  font-size: 52px;
-  font-weight: 700;
-  letter-spacing: -1.5px;
-  line-height: 1;
-}
-
-.summary-meta {
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
-.summary-title {
-  margin: 2px 0 10px;
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-  line-height: 1.15;
-}
-
 /* Total volume in the card's lower right, on a tinted panel rather than hanging off the edge */
 .exercise-group {
   margin-bottom: 24px;
@@ -552,33 +463,6 @@
   min-width: 0;
 }
 
-.exercise-group-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 4px 4px;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.set-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-height: 48px;
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--outline-variant);
-  background: var(--bg);
-  text-align: left;
-}
-
-.set-row.new {
-  animation: set-in 0.45s var(--ease-out);
-}
-
 @keyframes set-in {
   0% {
     background: var(--primary-container);
@@ -587,34 +471,6 @@
   60% {
     transform: scale(1.01);
   }
-}
-
-.set-number {
-  position: relative;
-  min-width: 22px;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.set-weight {
-  flex: 1;
-  min-width: 0;
-  font-size: 17px;
-  white-space: nowrap;
-}
-
-.set-reps {
-  color: var(--text-muted);
-  font-size: 17px;
-}
-
-.set-rpe {
-  width: 64px;
-  text-align: right;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
 }
 
 /* ---------- Swipe to delete ---------- */
@@ -652,12 +508,10 @@
 
 /* List rows: square swipe areas on the page background, so a row reads as a row, not a card */
 .workout-list .swipe,
-.set-groups .swipe,
 .food-list .swipe {
   border-radius: 0;
 }
 
-.set-groups .swipe-content,
 .food-list .swipe-content {
   background: var(--bg);
 }
@@ -690,7 +544,7 @@
   max-height: 92dvh;
   overflow-y: auto;
   padding: 8px 20px calc(20px + var(--safe-bottom));
-  border-radius: 28px 28px 0 0;
+  border-radius: 20px 20px 0 0;
   background: var(--surface-low);
   animation: sheet-up 0.28s var(--ease-out);
 }
@@ -711,7 +565,8 @@
 
 .sheet-title {
   margin: 0 0 16px;
-  font-size: 22px;
+  font-size: 28px;
+  font-family: var(--font-display);
 }
 
 /* ---------- Confirm sheet ---------- */
@@ -888,8 +743,6 @@
 }
 
 .exercise-list {
-  max-height: 50dvh;
-  overflow-y: auto;
   margin-top: 8px;
 }
 
@@ -983,10 +836,6 @@
   gap: 2px;
 }
 
-.set-weight.bodyweight {
-  color: var(--tertiary);
-}
-
 .template-item {
   display: flex;
   flex-direction: column;
@@ -1010,7 +859,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid var(--outline);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface-highest);
   color: var(--text);
@@ -1192,7 +1041,7 @@
 .stat-tile {
   flex: 1;
   min-width: 0;
-  padding: 4px;
+  padding: 4px 0;
 }
 
 .stat-tile + .stat-tile {
@@ -1224,16 +1073,13 @@
 }
 
 .chart-card {
-  padding: 20px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  margin-bottom: 16px;
+  padding: 0;
+  margin-bottom: 44px;
 }
 
 .chart-card h2 {
   margin: 0;
-  font-size: 17px;
+  font: 700 28px/1.05 var(--font-display);
 }
 
 .chart-card p {
@@ -1260,11 +1106,11 @@
 }
 
 .section-title {
-  margin: 8px 4px 12px;
+  margin: 8px 0 12px;
   font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.2px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
 }
 
 /* ---------- Profile ---------- */
@@ -1349,7 +1195,7 @@
 .body-stat {
   flex: 1;
   min-width: 0;
-  padding: 2px 4px;
+  padding: 2px 0;
 }
 
 .body-stat + .body-stat {
@@ -1381,13 +1227,12 @@
 }
 
 .info-card {
-  padding: 16px 20px;
-  border-radius: var(--radius-l);
-  background: var(--surface);
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
   font-size: 14px;
+  margin-bottom: 44px;
 }
 
 .info-row {
@@ -1471,18 +1316,25 @@ body:has(.rest-timer) .toast {
   gap: 4px;
 }
 
-/* Accent shapes keep their silhouette but lose their color, so the eye is not drawn to placeholders */
-.skeleton .date-block::before,
-.skeleton .exercise-rail::after {
-  background: var(--surface-high);
-}
-
-.skeleton .date-block-front,
 .skeleton-set-row {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 10px 0;
+}
+
+.skeleton-set-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 70svh;
+}
+
+.skeleton-numbers {
+  display: flex;
+  gap: 24px;
+  margin-top: auto;
+  padding-bottom: 20px;
 }
 
 .skeleton-chart {
@@ -1526,55 +1378,16 @@ body:has(.rest-timer) .toast {
   --muscle-color: #ffd43b;
 }
 
-/* The muscle as quiet text after the name; a dot in its color is the only accent */
-.muscle-tag::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muscle-color, var(--outline));
-}
-
-.muscle-tag {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* Pastels wash out on a light background; darker siblings of the same hues keep tags readable */
-@media (prefers-color-scheme: light) {
-  [data-muscle='Chest'] {
-    --muscle-color: #d63c3c;
-  }
-  [data-muscle='Back'] {
-    --muscle-color: #1c7ed6;
-  }
-  [data-muscle='Shoulders'] {
-    --muscle-color: #7048e8;
-  }
-  [data-muscle='Legs'] {
-    --muscle-color: #2f9e44;
-  }
-  [data-muscle='Arms'] {
-    --muscle-color: #e8590c;
-  }
-  [data-muscle='Core'] {
-    --muscle-color: #b08900;
-  }
-}
-
 /* ---------- Micro-interactions ---------- */
 /* Press in quickly, spring back out: the release uses the slower overshooting curve */
 .btn,
 .fab,
 .icon-btn,
 .filter-chip,
-.set-row,
-.exercise-item,
+.exercise-item {
+  transition: transform 0.45s var(--ease-spring), background-color 0.2s;
+}
+
 .btn:active,
 .fab:active,
 .icon-btn:active,
@@ -1584,8 +1397,11 @@ body:has(.rest-timer) .toast {
   transition-timing-function: ease-out;
 }
 
-.set-row:active,
-.exercise-item:active,
+.exercise-item:active {
+  transform: scale(0.98);
+  transition-duration: 0.08s;
+}
+
 .fab-plus {
   display: inline-block;
   transition: transform 0.45s var(--ease-spring);
@@ -1593,32 +1409,6 @@ body:has(.rest-timer) .toast {
 
 .fab:active .fab-plus {
   transform: rotate(90deg);
-}
-
-/* Personal-record tag: warm glow that breathes, with a light sweep across it on arrival */
-/* Tag hangs off the top-right corner of the set number, so the row keeps its column widths */
-.pr-badge {
-  position: absolute;
-  top: -8px;
-  right: -14px;
-  overflow: hidden;
-  padding: 1px 5px;
-  border-radius: 6px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--on-primary);
-  background: var(--primary);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 50%, transparent);
-  animation: pr-glow 2.4s ease-in-out infinite;
-}
-
-.pr-badge::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 70%) 50%, transparent 65%);
-  transform: translateX(-100%);
-  animation: pr-shine 1.2s 0.3s ease-out;
 }
 
 @keyframes pr-glow {
@@ -1633,32 +1423,6 @@ body:has(.rest-timer) .toast {
   }
 }
 
-.saved-check {
-  position: absolute;
-  right: 4px;
-  top: calc(50% - 11px);
-  border-radius: 50%;
-  background: var(--surface);
-  fill: none;
-  stroke: var(--tertiary);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: check-fade 0.4s 1.6s forwards;
-}
-
-.saved-check circle {
-  stroke-dasharray: 63;
-  stroke-dashoffset: 63;
-  animation: draw 0.45s var(--ease-out) forwards;
-}
-
-.saved-check path {
-  stroke-dasharray: 16;
-  stroke-dashoffset: 16;
-  animation: draw 0.3s 0.35s var(--ease-out) forwards;
-}
-
 @keyframes draw {
   to {
     stroke-dashoffset: 0;
@@ -1670,15 +1434,6 @@ body:has(.rest-timer) .toast {
     opacity: 0;
     transform: scale(0.6);
   }
-}
-
-/* Room for the FAB, plus the rest timer that pushes the FAB up while it runs */
-.set-groups {
-  padding-bottom: 96px;
-}
-
-body:has(.rest-timer) .set-groups {
-  padding-bottom: 176px;
 }
 
 /* ---------- Set count stepper ---------- */
@@ -2196,7 +1951,6 @@ body:has(.rest-timer) .set-groups {
   font-weight: 600;
 }
 
-.exercise-group-title,
 .sheet-title {
   font-family: var(--font-display);
   font-weight: 600;
@@ -2204,10 +1958,6 @@ body:has(.rest-timer) .set-groups {
 
 .sheet-title {
   font-size: 26px;
-}
-
-.exercise-group-title {
-  font-size: 19px;
 }
 
 .stat-tile small,
@@ -2230,8 +1980,7 @@ body:has(.rest-timer) .set-groups {
   color: var(--on-primary);
 }
 
-.food-kcal,
-.set-weight {
+.food-kcal {
   font-size: 19px;
 }
 
@@ -2252,7 +2001,7 @@ body:has(.rest-timer) .set-groups {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-l);
   background: var(--surface);
   color: inherit;
@@ -2347,7 +2096,7 @@ body:has(.rest-timer) .set-groups {
 .form-bar span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--good);
 }
 
 /* Tier colors follow the in-game emblems, kept flat */
@@ -2378,10 +2127,7 @@ body:has(.rest-timer) .set-groups {
   gap: 16px;
   align-items: center;
   margin: 4px 0 16px;
-  padding: 16px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+  padding: 0;
 }
 
 .lol-hero-text {
@@ -2422,7 +2168,7 @@ body:has(.rest-timer) .set-groups {
 }
 
 .lol-form .win {
-  background: var(--primary);
+  background: var(--good);
   color: var(--on-primary);
 }
 
@@ -2544,11 +2290,8 @@ body:has(.rest-timer) .set-groups {
 }
 
 .recovery-card {
-  margin-bottom: 16px;
-  padding: 16px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+  margin-bottom: 44px;
+  padding: 0;
   scroll-margin-top: 16px;
 }
 
@@ -2560,8 +2303,7 @@ body:has(.rest-timer) .set-groups {
 
 .recovery-card-head h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
+  font: 700 28px/1.05 var(--font-display);
 }
 
 /* Icon on a small tile with a second tile peeking out behind it */
@@ -2643,7 +2385,7 @@ body:has(.rest-timer) .set-groups {
 .recovery-nudge {
   margin: 0 0 14px;
   padding: 12px 14px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-l);
   background: var(--surface);
 }
@@ -2673,24 +2415,8 @@ body:has(.rest-timer) .set-groups {
 /* ---------- Data export ---------- */
 .export-card {
   position: relative;
-  margin: 10px 0 22px;
-  padding: 18px 16px 16px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: none;
-}
-
-.export-tag {
-  padding: 2px 8px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-s);
-  background: var(--bg);
-  color: var(--primary);
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 600;
-  align-self: flex-start;
+  padding: 0;
+  margin-bottom: 44px;
 }
 
 .export-text {
@@ -2820,24 +2546,8 @@ body:has(.rest-timer) .set-groups {
 /* ---------- Passkey backup ---------- */
 .backup-card {
   position: relative;
-  margin: 10px 0 22px;
-  padding: 18px 16px 16px 20px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: none;
-}
-
-.backup-tag {
-  padding: 2px 8px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-s);
-  background: var(--bg);
-  color: var(--primary);
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 600;
-  align-self: flex-start;
+  padding: 0;
+  margin-bottom: 44px;
 }
 
 .backup-button {
@@ -2968,10 +2678,7 @@ body:has(.rest-timer) .set-groups {
 .lol-group-card {
   position: relative;
   z-index: 1;
-  padding: 14px 10px 30px 20px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+  padding: 0 0 30px;
 }
 
 .lol-group-head {
@@ -3261,7 +2968,7 @@ body:has(.rest-timer) .set-groups {
 }
 
 .lol-lp-card {
-  padding: 16px 12px 12px 16px;
+  padding: 0;
 }
 
 /* Stands where the chart would be, so switching to a queue with too few points does not collapse the card */
@@ -3290,7 +2997,7 @@ body:has(.rest-timer) .set-groups {
 .lol-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px 8px;
+  gap: 20px 16px;
   margin: 0 0 16px;
 }
 
@@ -3304,16 +3011,11 @@ body:has(.rest-timer) .set-groups {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 8px 8px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  box-shadow: none;
+  padding: 0;
 }
 
 .lol-tile small {
-  min-height: 2.4em;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text-muted);
@@ -3338,11 +3040,8 @@ body:has(.rest-timer) .set-groups {
   flex-direction: column;
   gap: 6px;
   margin: 0 0 16px;
-  padding: 10px 12px;
+  padding: 0;
   list-style: none;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-l);
-  background: var(--surface);
 }
 
 .lol-bar-row {
@@ -3377,7 +3076,7 @@ body:has(.rest-timer) .set-groups {
 .lol-bar-wins {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--good);
 }
 
 .lol-bar-side {
@@ -3397,7 +3096,7 @@ body:has(.rest-timer) .set-groups {
 }
 
 .lol-bar-side .good {
-  color: var(--primary);
+  color: var(--good);
 }
 
 .lol-bar-side .bad {
@@ -3560,7 +3259,7 @@ body:has(.rest-timer) .set-groups {
 .board-toggle button {
   height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--outline);
+  border: 0;
   border-radius: var(--radius-s);
   font-size: 12px;
   font-weight: 600;
@@ -3593,7 +3292,7 @@ body:has(.rest-timer) .set-groups {
   column-gap: 8px;
   align-items: center;
   padding: 8px 10px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-l);
   background: var(--surface);
   text-align: left;
@@ -3860,11 +3559,7 @@ a.lol-match:active {
 .lol-stat-group {
   --group-accent: var(--primary);
   position: relative;
-  padding: 18px 8px 0 10px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface-low);
-  box-shadow: none;
+  padding: 20px 0 16px;
 }
 
 .lol-stat-group.vision {
@@ -3883,8 +3578,8 @@ a.lol-match:active {
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
   align-self: flex-start;
 }
 
@@ -3899,11 +3594,7 @@ a.lol-match:active {
 /* Dense, so the double-width K / D / A tile never leaves a hole at the end of a row */
 .lol-stat-group .lol-tiles {
   grid-auto-flow: row dense;
-  margin-bottom: 14px;
-}
-
-.lol-stat-group .lol-tile::before {
-  background: var(--group-accent);
+  margin: 14px 0;
 }
 
 .lol-stat-group .lol-tile strong {
@@ -3950,9 +3641,6 @@ a.lol-match:active {
 .lol-trend-card,
 .gold-lead-card {
   position: relative;
-  padding: 16px 12px 12px 16px;
-  box-shadow: none;
-  margin-right: 6px;
 }
 
 .lol-metric-chips {
@@ -4019,7 +3707,7 @@ a.lol-match:active {
   flex-direction: column;
   min-width: 60px;
   padding: 6px 10px 7px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-top: 3px solid var(--primary);
   border-radius: var(--radius-m);
   background: var(--surface);
@@ -4045,7 +3733,7 @@ a.lol-match:active {
 
 .data-table .wr.good,
 .diff.good {
-  color: var(--primary);
+  color: var(--good);
   font-weight: 600;
 }
 
@@ -4148,18 +3836,14 @@ a.lol-match:active {
 
 /* ---------- League match page ---------- */
 .lol-match-hero {
-  --tone: var(--primary);
+  --tone: var(--good);
   position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
   margin: 4px 0 22px;
-  padding: 14px 16px;
-  border: 1px solid var(--outline-variant);
+  padding: 0;
   border-left: none;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: none;
 }
 
 .lol-match-hero.loss,
@@ -4200,11 +3884,7 @@ a.lol-match:active {
 /* Objectives: blue edge on the left, red on the right, the lead side's number in its color */
 .team-strip {
   margin: 0 0 18px;
-  padding: 12px 14px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: none;
+  padding: 0;
 }
 
 .team-strip-head {
@@ -4347,7 +4027,7 @@ a.lol-match:active {
 }
 
 .scoreboard-result.win {
-  background: var(--primary);
+  background: var(--good);
   color: var(--on-primary);
 }
 
@@ -4495,7 +4175,6 @@ a.scoreboard-name {
   font-weight: 500;
 }
 
-
 .routine-template {
   border: 1px solid var(--outline-variant);
 }
@@ -4524,33 +4203,6 @@ a.scoreboard-name {
 
 .plan-card.done {
   opacity: 0.85;
-}
-
-.suggestion-tag {
-  padding: 3px 9px;
-  border-radius: var(--radius-s);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  align-self: flex-start;
-}
-
-.suggestion-tag.increase {
-  background: var(--primary);
-  color: var(--on-primary);
-  box-shadow: none;
-}
-
-.suggestion-tag.same {
-  border: 1px solid var(--outline);
-  background: var(--surface-highest);
-  color: var(--text);
-}
-
-.suggestion-tag.first {
-  border: 1px solid var(--tertiary);
-  background: var(--surface);
-  color: var(--tertiary);
 }
 
 .plan-meta {
@@ -4743,7 +4395,7 @@ a.scoreboard-name {
   flex-direction: column;
   gap: 8px;
   padding: 10px 10px 12px 22px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface);
 }
@@ -4752,21 +4404,6 @@ a.scoreboard-name {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.routine-exercise-index {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 28px;
-  border-radius: var(--radius-s);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  box-shadow: none;
-  align-self: flex-start;
 }
 
 .routine-exercise-name {
@@ -4816,7 +4453,6 @@ a.scoreboard-name {
   color: #b9c3cf;
   background: color-mix(in srgb, #b9c3cf 14%, transparent);
 }
-
 
 /* ---------- Barcode scanner ---------- */
 
@@ -5371,7 +5007,6 @@ body:has(.rest-timer) .finish-btn {
   min-height: 52px;
 }
 
-
 .templates-title {
   margin: 10px 0 0;
 }
@@ -5403,7 +5038,7 @@ body:has(.rest-timer) .finish-btn {
   flex-direction: column;
   gap: 4px;
   padding: 16px 52px 12px 14px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface-high);
   transition: transform 0.2s var(--ease-spring);
@@ -5543,7 +5178,7 @@ body:has(.rest-timer) .finish-btn {
   position: relative;
   margin: 10px 0 8px;
   padding: 18px 16px 14px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface-high);
   box-shadow: none;
@@ -5581,7 +5216,7 @@ body:has(.rest-timer) .finish-btn {
   align-items: center;
   gap: 12px;
   padding: 8px 12px 8px 0;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface);
   overflow: hidden;
@@ -5634,7 +5269,7 @@ body:has(.rest-timer) .finish-btn {
 }
 
 /* ---------- Muscle map ---------- */
-/* Warm heat bands, muted to sit with the calm palette; light mode uses deeper siblings so they hold on white */
+/* Warm heat bands, muted to sit with the calm palette */
 :root {
   --map-body: #2b2c31;
   --map-none: #45464d;
@@ -5642,17 +5277,6 @@ body:has(.rest-timer) .finish-btn {
   --map-low: #d6bd6a;
   --map-mid: #d9904f;
   --map-high: #d4614f;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --map-body: #dcdcd6;
-    --map-none: #b8b8b1;
-    --map-sep: #ffffff;
-    --map-low: #c9a231;
-    --map-mid: #cf7430;
-    --map-high: #c4463a;
-  }
 }
 
 .body-map {
@@ -5713,16 +5337,13 @@ body:has(.rest-timer) .finish-btn {
 
 .muscle-card {
   position: relative;
-  margin: 0 0 24px;
+  margin-bottom: 44px;
 }
 
 .muscle-card-front {
   position: relative;
-  padding: 16px 16px 18px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  --map-sep: var(--surface);
+  padding: 0;
+  --map-sep: var(--bg);
 }
 
 .muscle-card-kicker {
@@ -5733,10 +5354,7 @@ body:has(.rest-timer) .finish-btn {
 
 .muscle-card h2 {
   margin: 2px 0 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1;
+  font: 700 28px/1.05 var(--font-display);
 }
 
 .muscle-card-caption {
@@ -5754,7 +5372,7 @@ body:has(.rest-timer) .finish-btn {
   display: flex;
   flex: 1;
   padding: 3px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface-low);
 }
@@ -6077,9 +5695,7 @@ body:has(.rest-timer) .finish-btn {
   justify-content: center;
   gap: 18px;
   padding: 12px 0 10px;
-  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-l);
-  background: var(--surface-low);
   --map-sep: var(--surface-low);
 }
 
@@ -6238,32 +5854,6 @@ body:has(.rest-timer) .finish-btn {
   background: transparent;
 }
 
-.pending-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px 2px 5px;
-  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
-  border-radius: 999px;
-  background: var(--primary-container);
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.new-workout-offline {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-m);
-  background: var(--surface-high);
-  font-size: 14px;
-}
-
 .new-workout-offline svg {
   flex: none;
   color: var(--primary);
@@ -6272,13 +5862,9 @@ body:has(.rest-timer) .finish-btn {
 /* ---------- Weight log ---------- */
 .weight-card {
   position: relative;
-  padding: 20px;
-  margin: 0 0 22px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: none;
+  padding: 0;
   scroll-margin-top: 16px;
+  margin-bottom: 44px;
 }
 
 .weight-head {
@@ -6290,7 +5876,7 @@ body:has(.rest-timer) .finish-btn {
 
 .weight-head h2 {
   margin: 0;
-  font-size: 17px;
+  font: 700 28px/1.05 var(--font-display);
 }
 
 .weight-head p {
@@ -6351,7 +5937,7 @@ body:has(.rest-timer) .finish-btn {
 }
 
 .weight-chip.up {
-  color: var(--primary);
+  color: var(--good);
 }
 
 .weight-chip.average {
@@ -6489,7 +6075,7 @@ body:has(.rest-timer) .finish-btn {
   gap: 2px;
   margin: -6px 0 16px;
   padding: 3px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--surface);
 }
@@ -6577,10 +6163,7 @@ body:has(.rest-timer) .finish-btn {
 
 .share-card {
   position: relative;
-  padding: 16px 14px 34px 20px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+  padding: 0 0 34px;
 }
 
 .share-card h2 {
@@ -6715,11 +6298,9 @@ body:has(.rest-timer) .finish-btn {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-l);
-  background: var(--surface);
+  margin: 0 0 44px;
+  padding: 0;
+  border: 0;
 }
 
 .share-toggle-text {
@@ -6783,7 +6364,7 @@ body:has(.rest-timer) .finish-btn {
 
 .lp-chip.up {
   color: var(--on-primary);
-  background: var(--primary);
+  background: var(--good);
   box-shadow: none;
 }
 
@@ -7014,7 +6595,7 @@ body:has(.rest-timer) .finish-btn {
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
-  border: 1px solid var(--outline-variant);
+  border: 0;
   border-radius: var(--radius-l);
   background: var(--surface);
   animation: card-in 0.3s var(--ease-out) both;
@@ -7082,12 +6663,8 @@ body:has(.rest-timer) .finish-btn {
 
 .water-card {
   position: relative;
-  margin: 4px 0 20px;
-  padding: 12px 14px 14px;
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  border: 1px solid var(--outline-variant);
-  box-shadow: none;
+  padding: 0;
+  margin-bottom: 44px;
 }
 
 /* A thin cyan edge on the left marks the card as water at a glance */
@@ -7285,7 +6862,7 @@ body:has(.rest-timer) .finish-btn {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 4px 8px;
+  padding: 20px 0 8px;
 }
 
 .home-date {
@@ -7302,26 +6879,98 @@ body:has(.rest-timer) .finish-btn {
 }
 
 .home-new {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--surface-high);
-  color: var(--text);
+  margin-top: 16px;
 }
 
-.home-new:active {
-  transform: scale(0.94);
+/* ---------- Next workout ---------- */
+.next-workout {
+  display: flex;
+  flex-direction: column;
+  /* The first screen holds the workout and nothing else; the rest of the page is one scroll away */
+  min-height: calc(100svh - var(--nav-height) - var(--safe-top) - var(--safe-bottom) - 72px);
+  container-type: inline-size;
 }
 
-/* The week's volume is the loudest thing on the screen; three bars beside it give the trend */
+.next-workout-prefix {
+  margin: 22px 0 0;
+  color: var(--text-muted);
+  font-size: 18px;
+}
+
+.next-workout-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 0;
+}
+
+.next-workout h2 {
+  margin: 0 0 0 -0.03em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+}
+
+.next-workout h2 span {
+  display: block;
+  white-space: nowrap;
+}
+
+.next-workout ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-workout li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.next-workout li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-workout li strong {
+  flex: none;
+  font: 600 20px/1 var(--font-display);
+}
+
+.next-workout li.done {
+  color: var(--text-muted);
+}
+
+.next-workout .big-btn {
+  margin-top: 18px;
+  text-decoration: none;
+}
+
+.next-workout .quiet-btn {
+  align-self: flex-start;
+  min-height: 52px;
+}
+
+.next-workout-foot {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+}
+
 .week-hero {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding: 8px 4px 24px;
+  padding: 8px 0 24px;
 }
 
 .week-hero-text {
@@ -7379,15 +7028,13 @@ body:has(.rest-timer) .finish-btn {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 4px;
+  padding: 0;
   font-size: 13px;
 }
 
 .home-section-title {
-  margin: 0 4px 10px;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 600;
+  margin: 0 0 10px;
+  font: 700 28px/1.05 var(--font-display);
 }
 
 .home-section-head .home-section-title {
@@ -7396,12 +7043,13 @@ body:has(.rest-timer) .finish-btn {
 
 /* The program as a track: a bar per day, filled when done, white for the one that is next */
 .cycle {
-  margin-bottom: 18px;
+  margin-bottom: 40px;
 }
 
 .cycle-steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Up to four side by side, fewer spread out over the same width */
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   gap: 6px;
   margin-top: 10px;
 }
@@ -7427,7 +7075,7 @@ body:has(.rest-timer) .finish-btn {
 }
 
 .cycle-step.done .cycle-track {
-  background: var(--primary);
+  background: var(--outline);
 }
 
 .cycle-step.next .cycle-track {
@@ -7455,65 +7103,13 @@ body:has(.rest-timer) .finish-btn {
   color: var(--text);
 }
 
-/* The one card on the screen: what to do next and a big Start */
-.next-up {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 28px;
-  padding: 18px;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-}
-
-.next-up-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.next-up-label {
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.next-up-name {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-}
-
-.next-up-exercises {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 15px;
-}
-
-.next-up-exercises li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.next-up .btn-block {
-  min-height: 52px;
-  border-radius: 26px;
-  font-size: 17px;
-}
-
 /* History as plain rows with hairlines: the title and when on the left, the volume on the right */
 .workout-card-body {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 4px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--outline-variant);
   background: var(--bg);
   transition: background 0.15s;
@@ -7578,7 +7174,7 @@ body:has(.rest-timer) .finish-btn {
   flex-direction: column;
   gap: 10px;
   margin: 10px 0 0;
-  padding: 0 4px;
+  padding: 0;
   list-style: none;
 }
 
@@ -7662,4 +7258,319 @@ body:has(.rest-timer) .finish-btn {
 .cardio-card .stat-tile strong {
   font-size: 18px;
   white-space: normal;
+}
+
+/* ---------- Sheets that stay usable above the keyboard ---------- */
+.sheet-head {
+  position: sticky;
+  top: -8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -20px 10px;
+  padding: 2px 12px 8px 20px;
+  background: var(--surface-low);
+}
+
+.sheet-head .sheet-title {
+  margin: 0;
+}
+
+.sheet-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 7px solid var(--surface-low);
+  border-radius: 50%;
+  background: var(--surface-highest);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The save button never scrolls away: it sits on the sheet's lower edge, right above the keyboard */
+.sheet-actions {
+  position: sticky;
+  bottom: calc(-20px - var(--safe-bottom));
+  z-index: 5;
+  align-items: center;
+  margin: 0 -20px calc(-20px - var(--safe-bottom));
+  padding: 10px 20px calc(16px + var(--safe-bottom));
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-low);
+}
+
+.keyboard-open .sheet {
+  max-height: 100%;
+}
+
+/* The home bar is under the keyboard now, so its space goes to the form */
+.keyboard-open .sheet-actions {
+  bottom: calc(-20px - var(--safe-bottom));
+  padding-bottom: 10px;
+}
+
+/* ---------- Exercise picker ---------- */
+/* Full height, so the sheet does not jump while the results get fewer */
+.sheet:has(.picker-search) {
+  height: 92dvh;
+}
+
+.keyboard-open .sheet:has(.picker-search) {
+  height: 100%;
+}
+
+.exercise-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.exercise-row .exercise-item {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  min-height: 48px;
+  border-bottom: none;
+}
+
+.exercise-row .exercise-item:disabled {
+  color: var(--text-muted);
+}
+
+.exercise-row.selected {
+  border-radius: var(--radius-m);
+  background: var(--primary-container);
+}
+
+.exercise-item-name {
+  min-width: 0;
+}
+
+.exercise-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.exercise-added {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.favorite-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  color: var(--outline);
+}
+
+.favorite-btn.on {
+  color: #e2b04a;
+}
+
+/* ---------- Drag to reorder ---------- */
+.drag-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 44px;
+  color: var(--text-muted);
+  cursor: grab;
+  /* The handle is the only place where a finger drags instead of scrolling */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sorting .lifted {
+  border-radius: var(--radius-m);
+  background: var(--surface-highest);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 35%);
+}
+
+/* Only names while dragging, so the whole workout fits on the screen */
+.sorting .exercise-group-body,
+.sorting .routine-exercise-scheme {
+  display: none;
+}
+
+.sorting .exercise-group {
+  margin-bottom: 8px;
+  animation: none;
+}
+
+/* ---------- Workout cards ---------- */
+.plan-card-head {
+  display: flex;
+  align-items: center;
+  margin-left: -8px;
+}
+
+.plan-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.set-count-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.set-count-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.set-count-btn.add {
+  border: 1px dashed var(--outline);
+  color: var(--primary);
+}
+
+.menu-anchor {
+  position: relative;
+}
+
+.menu-anchor.open {
+  z-index: 26;
+}
+
+.menu-outside {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+}
+
+.icon-btn.small {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ---------- Backup status on Profile ---------- */
+.backup-status {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 12px 0;
+  padding: 0;
+  margin-bottom: 44px;
+}
+
+.backup-status-tile {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -24px;
+  border: 3px solid var(--bg);
+  border-radius: var(--radius-m);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.backup-status-tile.failed {
+  background: var(--surface-highest);
+  color: var(--text-muted);
+}
+
+.backup-status-text h2 {
+  margin: 0;
+  font: 700 28px/1.05 var(--font-display);
+}
+
+.backup-status-text p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.backup-status .btn {
+  grid-column: 1 / -1;
+}
+
+.sync-status-retry {
+  align-self: flex-start;
+  padding: 4px 0;
+}
+
+/* ---------- Way into the group comparison ---------- */
+.friends-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0 8px;
+  padding: 12px 16px 12px 12px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.friends-card-people {
+  display: flex;
+  flex: none;
+}
+
+.friends-card-people > * {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface-highest);
+  color: var(--text-muted);
+}
+
+.friends-card-people > :last-child {
+  margin-left: -14px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.friends-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.friends-card-text small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.workout-add-exercise {
+  width: 100%;
+  margin: 4px 0 20px;
 }

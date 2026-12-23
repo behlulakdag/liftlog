@@ -59,17 +59,20 @@ export function SetListSkeleton() {
   )
 }
 
+/** The set screen before its data is there: the exercise on top, the two big numbers, the button at the bottom */
 export function DetailSkeleton() {
   return (
-    <>
-      <div className="summary skeleton">
-        <Bone width={140} />
-        <Bone width="60%" height={28} style={{ margin: '8px 0 12px' }} />
-        <Bone width={150} height={48} />
-        <Bone width={110} style={{ marginTop: 8 }} />
+    <SkeletonFrame>
+      <div className="skeleton-set-screen">
+        <Bone width="55%" height={30} />
+        <Bone width="35%" height={16} />
+        <div className="skeleton-numbers">
+          <Bone width="44%" height={108} />
+          <Bone width="30%" height={108} />
+        </div>
+        <Bone width="100%" height={68} />
       </div>
-      <SetListSkeleton />
-    </>
+    </SkeletonFrame>
   )
 }
 

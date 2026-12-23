@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AppError } from '../api/client'
 import { api } from '../api/endpoints'
@@ -22,7 +22,7 @@ import { locale, t } from '../lib/i18n'
 import { rankScore, timeAgo } from '../lib/lol'
 import { inGameByPuuid } from '../lib/lolLive'
 import { roundTo, toPercent, winPercent } from '../lib/lolStats'
-import { extractInviteCode, formatInviteCode, inviteMessage, oldestRefresh, splitGroupBoard, type LinkedMember } from '../lib/lolGroup'
+import { extractInviteCode, formatInviteCode, inviteMessage, normalizeInviteCode, oldestRefresh, splitGroupBoard, type LinkedMember } from '../lib/lolGroup'
 import { isStandalone } from '../lib/platform'
 import { initials } from '../lib/workoutLogic'
 
@@ -56,8 +56,26 @@ export function LolGroupView({ group, sport = false, onSportChange = () => {} }:
 }) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [, setSearchParams] = useSearchParams()
-  const [sheet, setSheet] = useState<OpenSheet>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // From an invite link (/j/CODE): the join sheet opens by itself with the code filled in
+  const [invited] = useState(() => normalizeInviteCode(searchParams.get('join') ?? ''))
+  const [sheet, setSheet] = useState<OpenSheet>(invited ? 'join' : null)
+  const inOtherGroup = invited !== null && group.data != null && group.data.inviteCode !== invited
+  const linkUsed = searchParams.has('join') && !group.isPending
+
+  // Handled once: going back to this page later must not ask to join again
+  useEffect(() => {
+    if (!linkUsed) return
+    if (inOtherGroup) toast({ message: t.groupRules.ALREADY_IN_GROUP, durationMs: 4500 })
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('join')
+        return next
+      },
+      { replace: true },
+    )
+  }, [linkUsed, inOtherGroup, toast, setSearchParams])
 
   if (group.isPending) return <WorkoutListSkeleton />
   // A failed refetch keeps the last answer (null too, which means "not in a group"), and replacing that board
@@ -68,6 +86,8 @@ export function LolGroupView({ group, sport = false, onSportChange = () => {} }:
   const me = data?.members.find((member) => member.you)
   const setGroup = (next: LolGroup | null) => storeGroup(queryClient, next)
   const close = () => setSheet(null)
+  // Comparing workouts needs no Riot account
+  const afterEntering: OpenSheet = sport ? null : 'link'
   // Without ?view= the default follows the data, and with no group left that would be the follow list;
   // pinning the group view shows the create or join state instead. Other choices in the URL (?board=) stay
   const stayOnGroupView = () =>
@@ -128,7 +148,7 @@ export function LolGroupView({ group, sport = false, onSportChange = () => {} }:
           }}
         />
       ) : (
-        <MessageState icon={<ControllerIcon size={32} />} title={t.groupEmptyTitle} body={t.groupEmptyBody}>
+        <MessageState icon={<ControllerIcon size={32} />} title={sport ? t.groupEmptySportTitle : t.groupEmptyTitle} body={sport ? t.groupEmptySportBody : t.groupEmptyBody}>
           <div className="group-start">
             <button className="btn btn-primary btn-block" onClick={() => setSheet('create')}>
               {t.createGroup}
@@ -146,19 +166,20 @@ export function LolGroupView({ group, sport = false, onSportChange = () => {} }:
           onAlreadyInGroup={showExistingGroup}
           onCreated={async (created) => {
             await setGroup(created)
-            setSheet('link')
+            setSheet(afterEntering)
           }}
         />
       )}
-      {sheet === 'join' && (
+      {sheet === 'join' && !data && (
         <JoinGroupSheet
+          initialCode={invited}
           onClose={close}
           onAlreadyInGroup={showExistingGroup}
           onJoined={async (joined) => {
             await setGroup(joined)
             // The join answer is built from the cache; the GET also refreshes stale players
             void queryClient.invalidateQueries({ queryKey: queryKeys.lolGroup })
-            setSheet('link')
+            setSheet(afterEntering)
           }}
         />
       )}
@@ -448,12 +469,13 @@ function CreateGroupSheet({ onCreated, onAlreadyInGroup, onClose }: {
   )
 }
 
-function JoinGroupSheet({ onJoined, onAlreadyInGroup, onClose }: {
+function JoinGroupSheet({ initialCode, onJoined, onAlreadyInGroup, onClose }: {
+  initialCode: string | null
   onJoined: (group: LolGroup) => Promise<void>
   onAlreadyInGroup: (error: AppError) => void
   onClose: () => void
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialCode ? formatInviteCode(initialCode) : '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const code = extractInviteCode(text)
@@ -486,7 +508,7 @@ function JoinGroupSheet({ onJoined, onAlreadyInGroup, onClose }: {
             id="invite-code"
             className="invite-input"
             rows={2}
-            autoFocus
+            autoFocus={initialCode === null}
             autoCapitalize="characters"
             autoCorrect="off"
             autoComplete="off"

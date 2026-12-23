@@ -36,9 +36,6 @@ export function BackupCard() {
 
   return (
     <section className={backedUp ? 'backup-card done' : 'backup-card'} data-testid="backup-card">
-      <span className="backup-tag" aria-hidden>
-        {t.backupTag}
-      </span>
       <div className="recovery-card-head">
         <span className="recovery-icon" aria-hidden>
           <FaceIdIcon />

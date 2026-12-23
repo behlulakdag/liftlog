@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,6 +66,21 @@ describe('SessionGate', () => {
 
     expect(await screen.findByText('app content')).toBeInTheDocument()
     expect(screen.queryByText(t.haveRecoveryCode)).not.toBeInTheDocument()
+  })
+
+  it('opens on the phone\'s own data while the server does not answer', async () => {
+    localStorage.setItem('liftlog.device', JSON.stringify(STORED))
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    await renderGate()
+    expect(screen.getByText('app content')).toBeInTheDocument()
+  })
+
+  it('starts for the first time without a connection', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    const user = await renderGate()
+    await user.click(screen.getByRole('button', { name: t.welcomeStart }))
+    expect(screen.getByText('app content')).toBeInTheDocument()
+    expect(localStorage.getItem('liftlog.device')).not.toBeNull()
   })
 
   it('shows the signed-out screen when the code was replaced elsewhere, and can start fresh', async () => {

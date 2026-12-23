@@ -88,9 +88,6 @@ export function ExportCard() {
 
   return (
     <section className="export-card" aria-labelledby="export-title">
-      <span className="export-tag" aria-hidden>
-        {t.exportTag}
-      </span>
       <div className="recovery-card-head">
         <span className="recovery-icon" aria-hidden>
           <DownloadIcon size={18} />

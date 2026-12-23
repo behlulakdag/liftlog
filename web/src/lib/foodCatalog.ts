@@ -1,21 +1,8 @@
 import type { CatalogFood } from '../api/types'
+import { foldTurkish } from './foldTurkish'
+import { matchCost } from './search'
 
 // Searching the built-in food list and turning a chosen amount into calories and protein.
-
-/**
- * Lowercases with Turkish rules and drops the dots and cedillas, so "corba" finds "Çorbası" and
- * "IZGARA" finds "ızgara". Without the Turkish locale, "I".toLowerCase() would give "i" and miss "ı".
- */
-export function foldTurkish(text: string): string {
-  return text
-    .toLocaleLowerCase('tr')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ı/g, 'i')
-    // Brands: "McDonald's" is typed "mcdonalds", "Coca-Cola" as "coca cola"
-    .replace(/['’`]/g, '')
-    .replace(/[-/&.,()+]/g, ' ')
-}
 
 /** Folded once per catalog row: the list is about a thousand rows and is searched on every keystroke. */
 type SearchKey = { names: string[]; compact: string[] }
@@ -50,6 +37,13 @@ export function searchFoods(foods: CatalogFood[], query: string): CatalogFood[] 
     const score = names.some((n) => n.startsWith(first)) ? 0 : names.some((n) => n.split(/[\s(]+/).some((w) => w.startsWith(first))) ? 1 : 2
     scored.push({ food, score, index })
   })
+  // Nothing contains what was typed: look for what was probably meant ("yogrut" → "yoğurt")
+  if (scored.length === 0) {
+    foods.forEach((food, index) => {
+      const costs = searchKeyOf(food).names.map((name) => matchCost(words, name.split(/\s+/))).filter((cost) => cost !== null)
+      if (costs.length > 0) scored.push({ food, score: Math.min(...costs), index })
+    })
+  }
   return scored
     .sort((a, b) => a.score - b.score || a.index - b.index)
     .slice(0, MAX_RESULTS)

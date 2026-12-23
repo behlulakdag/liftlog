@@ -26,6 +26,8 @@ interface DeviceCredentials extends Credentials {
    * account's real password, so it must never be shown as the recovery code. "New code" clears it.
    */
   via?: 'passkey'
+  /** This phone made the account, so the server cannot hold anything older for it */
+  madeHere?: true
 }
 
 function randomPassword(): string {
@@ -68,10 +70,13 @@ function quietly(action: () => void) {
 }
 
 let token: string | null = localStorage.getItem(TOKEN_KEY)
+/** The server refuses this device's password: its code was replaced elsewhere */
+let signedOut = false
 const listeners = new Set<() => void>()
 
 function setToken(value: string | null) {
   token = value
+  if (value) signedOut = false
   if (value) localStorage.setItem(TOKEN_KEY, value)
   else localStorage.removeItem(TOKEN_KEY)
   listeners.forEach((listener) => listener())
@@ -79,6 +84,7 @@ function setToken(value: string | null) {
 
 export const session = {
   getToken: () => token,
+  isSignedOut: () => signedOut,
   subscribe(listener: () => void) {
     listeners.add(listener)
     return () => listeners.delete(listener)
@@ -92,6 +98,7 @@ configureAuth({
   onUnauthorized: (rejected) => {
     if (rejected === token) setToken(null)
   },
+  signIn: () => signInDevice(),
 })
 
 /** Another tab switched or removed this browser's account; this tab must reload rather than show the old one. */
@@ -105,11 +112,8 @@ if (typeof window !== 'undefined') {
   })
 }
 
-/**
- * Which account the phone's saved screens belong to. A cache written for another account (after a restore or a
- * fresh start) is thrown away instead of showing that account's workouts for a moment.
- */
-export function cacheAccountKey(): string {
+/** Which account's data this phone shows; every account has its own local database. Empty before the first Start. */
+export function accountKey(): string {
   return readCredentials()?.email ?? ''
 }
 
@@ -137,6 +141,11 @@ export function currentRecoveryCode(): string | null {
 
 export function restoredWithPasskey(): boolean {
   return readCredentials()?.via === 'passkey'
+}
+
+/** False for an account from before the phone kept its own data, and for one that was restored. */
+export function accountMadeHere(): boolean {
+  return readCredentials()?.madeHere === true
 }
 
 export function hasPendingPassword(): boolean {
@@ -186,7 +195,7 @@ export function signInDevice(): Promise<void> {
 async function doSignIn() {
   let credentials = readCredentials()
   if (!credentials) {
-    credentials = generateCredentials()
+    credentials = { ...generateCredentials(), madeHere: true }
     // Stored before calling the server, so a retry after a lost response reuses the same account
     writeCredentials(credentials)
     setToken((await api.register(credentials.email, credentials.password)).token)
@@ -219,7 +228,11 @@ async function doSignIn() {
     setToken((await api.register(credentials.email, credentials.password)).token)
   } catch (error) {
     // The account exists but refuses every password this device has: its code was replaced elsewhere
-    if (error instanceof AppError && error.kind === 'conflict') throw new AppError('signedOut')
+    if (error instanceof AppError && error.kind === 'conflict') {
+      signedOut = true
+      listeners.forEach((listener) => listener())
+      throw new AppError('signedOut')
+    }
     throw error
   }
 }
@@ -488,9 +501,12 @@ export function restoreWithPasskey(): Promise<PasskeyResult> {
   })
 }
 
-/** Only offered after this device's credentials stopped working: starts a brand-new, empty account. */
-export function startFresh(): Promise<void> {
-  localStorage.removeItem(CREDENTIALS_KEY)
-  currentEmail = null
-  return signInDevice()
+/**
+ * Only offered after this device's credentials stopped working: a new account of its own. The credentials are
+ * stored right away, so this also works without a connection; the server hears about the account later.
+ */
+export function startFresh() {
+  setToken(null)
+  signedOut = false
+  writeCredentials(generateCredentials())
 }

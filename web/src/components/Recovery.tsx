@@ -65,7 +65,7 @@ export function WelcomeScreen({ onStart, onRestored }: { onStart: () => void; on
 }
 
 /** This device's code was replaced elsewhere, so its stored password no longer works. */
-export function SignedOutScreen({ onRestored, onStartFresh }: { onRestored: () => void; onStartFresh: () => void }) {
+export function SignedOutScreen({ onRestored, onStartFresh, onSkip }: { onRestored: () => void; onStartFresh: () => void; onSkip: () => void }) {
   const confirm = useConfirm()
   const startFresh = async () => {
     const confirmed = await confirm({ title: t.startFreshTitle, message: t.startFreshBody, confirmLabel: t.startFreshAction, tone: 'neutral' })
@@ -82,8 +82,11 @@ export function SignedOutScreen({ onRestored, onStartFresh }: { onRestored: () =
       )}
       {/* The stored credentials are known to be dead here, so pasting them must read as "not recognized" */}
       <RestoreForm needsConfirm={false} checkSameDevice={false} onRestored={onRestored} />
-      <button className="btn btn-text recovery-fresh" onClick={() => void startFresh()}>
+      <button className="btn btn-tonal btn-block" onClick={() => void startFresh()}>
         {t.startFresh}
+      </button>
+      <button className="btn btn-text recovery-fresh" onClick={onSkip}>
+        {t.continueWithoutBackup}
       </button>
       <p className="muted recovery-footnote">{t.signedOutHint}</p>
     </div>

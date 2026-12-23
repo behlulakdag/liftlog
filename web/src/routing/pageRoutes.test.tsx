@@ -39,8 +39,15 @@ describe('lazy page routes', () => {
     expect(screen.getByRole('heading', { name: t.profileTitle })).toBeInTheDocument()
 
     // The first import of a page chunk is transformed on the fly, which can take seconds while the whole suite runs
-    await waitFor(() => expect(screen.queryByTestId('page-fallback')).not.toBeInTheDocument(), { timeout: 10_000 })
+    await waitFor(() => expect(screen.queryByTestId('page-fallback')).not.toBeInTheDocument(), { timeout: 20_000 })
     expect(await screen.findByRole('heading', { name: t.profileTitle })).toBeInTheDocument()
+  }, 25_000)
+
+  it('a short invite link leads to the join sheet', async () => {
+    fakeServer({ 'GET /api/v1/lol/group': () => jsonResponse(204, undefined) })
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    renderRoute('/j/K7QXM-2PFD9')
+    expect(await screen.findByLabelText(t.inviteCodeLabel, {}, { timeout: 10_000 })).toHaveValue('K7QXM-2PFD9')
   })
 
   it('the start page is in the entry chunk and renders without a fallback', () => {

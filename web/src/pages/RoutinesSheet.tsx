@@ -3,19 +3,22 @@ import { useState } from 'react'
 import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
 import type { Routine, RoutineExercise } from '../api/types'
+import { DragHandle } from '../components/DragHandle'
 import { Sheet } from '../components/Sheet'
 import { ErrorState } from '../components/StateViews'
 import { Stepper } from '../components/Stepper'
 import { useConfirm, useToast } from '../components/contexts'
+import { useSortable } from '../components/useSortable'
 import { errorMessage } from '../lib/format'
 import { t } from '../lib/i18n'
 import {
-  clampRoutineSets,
+  clampSets,
   clampTargetReps,
-  moveItem,
-  ROUTINE_MAX_EXERCISES,
+  MAX_PLANNED_SETS,
+  mergeDuplicates,
+  moveTo,
+  newRoutineExercise,
   ROUTINE_MAX_REPS,
-  ROUTINE_MAX_SETS,
   ROUTINE_NAME_MAX,
   routineSummary,
   validateRoutine,
@@ -23,7 +26,7 @@ import {
 } from '../lib/routineLogic'
 import type { RoutineTemplate } from '../lib/routineTemplates'
 import { TemplateCards, TemplatePreview } from './RoutineTemplates'
-import { ExercisePicker } from './SetEditorSheet'
+import { ExercisePicker } from './ExercisePicker'
 
 interface Draft {
   /** null while creating a new routine */
@@ -90,7 +93,7 @@ function RoutineList({ onEdit, onPickTemplate, onClose }: { onEdit: (draft: Draf
             <div key={routine.id} className="routine-item">
               <button
                 className="routine-item-body"
-                onClick={() => onEdit({ id: routine.id, name: routine.name, exercises: routine.exercises })}
+                onClick={() => onEdit({ id: routine.id, name: routine.name, exercises: mergeDuplicates(routine.exercises) })}
                 aria-label={`${t.editRoutine}: ${routine.name}`}
               >
                 <strong>{routine.name}</strong>
@@ -124,6 +127,11 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
   const [requestError, setRequestError] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const [saving, setSaving] = useState(false)
+  const sortable = useSortable(
+    exercises.map((e) => e.exerciseId),
+    (from, to) => setExercises((list) => moveTo(list, from, to)),
+  )
+  const changed = name !== initial.name || exercises !== initial.exercises
 
   const clearError = (field: RoutineField) =>
     setErrors((current) => {
@@ -132,14 +140,12 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
       return next
     })
 
-  const patchExercise = (index: number, patch: Partial<RoutineExercise>) =>
-    setExercises((list) => list.map((e, i) => (i === index ? { ...e, ...patch } : e)))
+  const patchExercise = (exerciseId: number, patch: Partial<RoutineExercise>) =>
+    setExercises((list) => list.map((e) => (e.exerciseId === exerciseId ? { ...e, ...patch } : e)))
 
   const removeExercise = async (exercise: RoutineExercise) => {
     if (!(await confirm({ title: t.removeExerciseTitle, item: exercise.name, confirmLabel: t.remove }))) return
-    // By identity, not index: the list could have been reordered while the question was open
-    setExercises((list) => list.filter((e) => e !== exercise))
-    clearError('duplicate')
+    setExercises((list) => list.filter((e) => e.exerciseId !== exercise.exerciseId))
   }
 
   const save = async () => {
@@ -163,23 +169,13 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
 
   if (picking) {
     return (
-      <Sheet title={t.chooseExercise} onClose={onClose}>
+      // Closing the list goes back to the routine; it must not throw away what was built so far
+      <Sheet title={t.chooseExercises} onClose={() => setPicking(false)}>
         <ExercisePicker
-          onPick={(exercise) => {
-            // The server rejects an exercise listed twice; say so instead of adding it
-            if (exercises.some((e) => e.exerciseId === exercise.id)) {
-              setErrors((current) => new Set(current).add('duplicate'))
-              setPicking(false)
-              return
-            }
-            // A new exercise starts with the previous one's scheme: routines tend to repeat it
-            const previous = exercises.at(-1)
-            setExercises((list) => [
-              ...list,
-              { exerciseId: exercise.id, name: exercise.name, bodyweight: exercise.bodyweight, sets: previous?.sets ?? 3, targetReps: previous?.targetReps ?? 10 },
-            ])
+          addedIds={new Set(exercises.map((e) => e.exerciseId))}
+          onAdd={(picked) => {
+            setExercises((list) => picked.reduce((all, exercise) => [...all, newRoutineExercise(exercise, all.at(-1))], list))
             clearError('exercises')
-            clearError('duplicate')
             setPicking(false)
           }}
           onBack={() => setPicking(false)}
@@ -189,7 +185,7 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
   }
 
   return (
-    <Sheet title={initial.id === null ? t.newRoutine : t.editRoutine} onClose={onClose}>
+    <Sheet title={initial.id === null ? t.newRoutine : t.editRoutine} onClose={onClose} keepOpen={changed}>
       <form
         className="stack"
         onSubmit={(event) => {
@@ -206,43 +202,36 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
           {errors.has('name') && <span className="field-error">{t.errorRoutineName}</span>}
         </div>
 
-        <ol className="routine-exercises">
+        <ol className={sortable.dragging === null ? 'routine-exercises' : 'routine-exercises sorting'}>
           {exercises.map((exercise, index) => (
-            <li key={`${exercise.exerciseId}-${index}`} className="routine-exercise" data-testid={`routine-exercise-${index}`}>
+            <li
+              key={exercise.exerciseId}
+              {...sortable.itemProps(exercise.exerciseId)}
+              className={sortable.dragging === exercise.exerciseId ? 'routine-exercise lifted' : 'routine-exercise'}
+              data-testid={`routine-exercise-${index}`}
+            >
               <div className="routine-exercise-head">
-                <span className="routine-exercise-index num">{index + 1}</span>
+                <DragHandle name={exercise.name} {...sortable.handleProps(exercise.exerciseId)} />
                 <strong className="routine-exercise-name">
                   {exercise.name}
                   {exercise.bodyweight && <span className="badge badge-bodyweight">{t.calisthenics}</span>}
                 </strong>
-                <button type="button" className="icon-btn small" onClick={() => setExercises((l) => moveItem(l, index, -1))} disabled={index === 0} aria-label={`${t.moveUp}: ${exercise.name}`}>
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  onClick={() => setExercises((l) => moveItem(l, index, 1))}
-                  disabled={index === exercises.length - 1}
-                  aria-label={`${t.moveDown}: ${exercise.name}`}
-                >
-                  ↓
-                </button>
                 <button type="button" className="icon-btn small danger" onClick={() => void removeExercise(exercise)} aria-label={`${t.remove}: ${exercise.name}`}>
                   ✕
                 </button>
               </div>
-              <div className="row">
+              <div className="row routine-exercise-scheme">
                 <div className="field">
                   <span className="field-label">{t.setCount}</span>
                   <Stepper
                     label={`${t.setCount}: ${exercise.name}`}
                     value={exercise.sets}
-                    onMinus={() => patchExercise(index, { sets: clampRoutineSets(exercise.sets - 1) })}
-                    onPlus={() => patchExercise(index, { sets: clampRoutineSets(exercise.sets + 1) })}
+                    onMinus={() => patchExercise(exercise.exerciseId, { sets: clampSets(exercise.sets - 1) })}
+                    onPlus={() => patchExercise(exercise.exerciseId, { sets: clampSets(exercise.sets + 1) })}
                     minusLabel={t.fewerSets}
                     plusLabel={t.moreSets}
                     minusDisabled={exercise.sets <= 1}
-                    plusDisabled={exercise.sets >= ROUTINE_MAX_SETS}
+                    plusDisabled={exercise.sets >= MAX_PLANNED_SETS}
                   />
                 </div>
                 <div className="field">
@@ -250,8 +239,8 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
                   <Stepper
                     label={`${t.reps}: ${exercise.name}`}
                     value={exercise.targetReps}
-                    onMinus={() => patchExercise(index, { targetReps: clampTargetReps(exercise.targetReps - 1) })}
-                    onPlus={() => patchExercise(index, { targetReps: clampTargetReps(exercise.targetReps + 1) })}
+                    onMinus={() => patchExercise(exercise.exerciseId, { targetReps: clampTargetReps(exercise.targetReps - 1) })}
+                    onPlus={() => patchExercise(exercise.exerciseId, { targetReps: clampTargetReps(exercise.targetReps + 1) })}
                     minusLabel={t.fewerReps}
                     plusLabel={t.moreReps}
                     minusDisabled={exercise.targetReps <= 1}
@@ -267,17 +256,17 @@ function RoutineEditor({ initial, onDone, onClose }: { initial: Draft; onDone: (
           type="button"
           className={errors.has('exercises') ? 'add-exercise-btn invalid' : 'add-exercise-btn'}
           onClick={() => setPicking(true)}
-          disabled={exercises.length >= ROUTINE_MAX_EXERCISES}
         >
           + {t.addExercise}
         </button>
         {errors.has('exercises') && <span className="field-error">{t.errorRoutineExercises}</span>}
-        {errors.has('duplicate') && <span className="field-error">{t.errorRoutineDuplicate}</span>}
         {requestError && <span className="field-error">{requestError}</span>}
 
-        <button type="submit" className="btn btn-primary btn-block" disabled={saving} data-testid="save-routine">
-          {saving ? <span className="spinner small" /> : t.save}
-        </button>
+        <div className="sheet-actions">
+          <button type="submit" className="btn btn-primary btn-block" disabled={saving} data-testid="save-routine">
+            {saving ? <span className="spinner small" /> : t.save}
+          </button>
+        </div>
       </form>
     </Sheet>
   )

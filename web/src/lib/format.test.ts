@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../api/client'
-import { errorMessage, formatLoad, formatRecordSet } from './format'
+import { errorMessage, formatLoad, formatRecordSet, formatRelativeTime } from './format'
 import { t } from './i18n'
 
 describe('formatLoad', () => {
@@ -29,5 +29,16 @@ describe('errorMessage for League groups', () => {
     }
     expect(errorMessage(new AppError('groupRule', 'SOMETHING_NEW'))).toBe(t.errorConflict)
     expect(errorMessage(new AppError('forbidden'))).toBe(t.errorForbidden)
+  })
+})
+
+describe('formatRelativeTime', () => {
+  it('counts minutes, hours and days', () => {
+    const now = Date.UTC(2026, 11, 23, 12)
+    const ago = (minutes: number) => formatRelativeTime(now - minutes * 60_000, now)
+    expect(ago(0)).toBe('now')
+    expect(ago(5)).toBe('5 minutes ago')
+    expect(ago(150)).toBe('2 hours ago')
+    expect(ago(26 * 60)).toBe('yesterday')
   })
 })

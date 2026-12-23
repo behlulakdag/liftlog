@@ -71,6 +71,7 @@ function OpenedWorkout() {
 async function pick(user: ReturnType<typeof userEvent.setup>, name: string | RegExp) {
   await user.click(screen.getByRole('button', { name: `+ ${t.addExercise}` }))
   await user.click(await screen.findByRole('button', { name }))
+  await user.click(screen.getByTestId('add-selected'))
 }
 
 afterEach(() => {
@@ -106,7 +107,8 @@ describe('RoutinesSheet', () => {
     await user.click(within(row).getByRole('button', { name: t.moreSets }))
     await user.click(within(row).getByRole('button', { name: t.fewerReps }))
     // The second exercise moves above the first
-    await user.click(screen.getByRole('button', { name: `${t.moveUp}: Pull-up` }))
+    screen.getByRole('button', { name: t.reorder('Pull-up') }).focus()
+    await user.keyboard('{ArrowUp}')
 
     await user.click(screen.getByTestId('save-routine'))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')).toBeDefined())
@@ -121,12 +123,14 @@ describe('RoutinesSheet', () => {
     expect(await screen.findByTestId('new-routine')).toBeInTheDocument()
   })
 
-  it('does not add an exercise that is already in the routine', async () => {
-    const { user } = renderSheet([push])
+  it('marks exercises that are already in the routine and goes back to it on ✕', async () => {
+    const { user, onClose } = renderSheet([push])
     await user.click(await screen.findByRole('button', { name: `${t.editRoutine}: Push A` }))
-    await pick(user, 'Bench Press')
-    expect(screen.getByText(t.errorRoutineDuplicate)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: `+ ${t.addExercise}` }))
+    expect(await screen.findByRole('button', { name: /^Bench Press/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: t.close }))
     expect(screen.getAllByTestId(/^routine-exercise-/)).toHaveLength(2)
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('edits an existing routine: rename, remove an exercise, save with PUT', async () => {

@@ -34,10 +34,11 @@ export function formatInviteCode(code: string): string {
   return `${code.slice(0, 5)}-${code.slice(5)}`
 }
 
-/** The text sent through the share sheet: the link is inside the text, so Messages and WhatsApp keep it all. */
-export function inviteMessage(name: string, code: string, origin: string): string {
-  return t.inviteText(name, formatInviteCode(code), origin)
-}
+/** Opens the app on the join sheet with the code filled in. The dashed code also survives pasting the message. */
+export const inviteLink = (code: string, origin: string) => `${origin}/j/${formatInviteCode(code)}`
+
+/** One line and the link; what to do next is shown where the link leads, not explained in the message. */
+export const inviteMessage = (name: string, code: string, origin: string) => t.inviteText(name, inviteLink(code, origin))
 
 export type LinkedMember = LolGroupMember & { player: LolPlayer }
 

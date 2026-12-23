@@ -4,12 +4,10 @@
 Android antrenman takip uygulaması (Kotlin + Jetpack Compose) ve Spring Boot + PostgreSQL backend.
 Tüm plan, tasarım ve yol haritası `docs/PLAN.md` dosyasında. Her oturumun başında onu oku.
 
-## En önemli kural: öğretme modu
-Bu bir CV ve öğrenme projesi. Geliştirici (Behlül) her parçayı mülakatta anlatabilmeli.
-- Kodu tek seferde büyük bloklar hâlinde yazma. Adım adım ilerle.
-- Her adımda önce NE yapılacağını ve NEDEN yapıldığını kısaca anlat, sonra küçük bir parça kod yaz ya da Behlül'ün yazmasını iste.
-- Yeni bir kavram geçtiğinde (DTO, JPA, ViewModel, JWT vb.) 2-3 cümleyle açıkla.
-- Behlül açıkça "sen yaz" demedikçe, uzun kodu onun yerine yazma; ipucu ve iskelet ver.
+## Çalışma şekli: kodu Claude yazar
+Behlül kodu doğrudan Claude'un yazmasını istiyor; onay beklemeden uygula. Proje aynı zamanda CV projesi, bu yüzden:
+- İş bitince ne yapıldığını ve neden öyle yapıldığını, mülakatta anlatılabilecek kadar kısa açıkla.
+- Yeni bir kavram geçtiğinde 1-2 cümleyle açıkla.
 - Açıklamaları Türkçe yap. Kod, değişken adları ve commit mesajları İngilizce olsun.
 - Arayüzde bir yeri tarif ederken "sol, sağ, üst, alt" gibi yön ifadeleri kullan.
 

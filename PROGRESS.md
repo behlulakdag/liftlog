@@ -788,3 +788,39 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
   antrenman, rutin, beslenme, su, kilo, profil, istatistik saklanır; LoL boyut yüzünden dışarıda.
   `lib/queryCache.ts` + test. Doğrulama: yerelde API durdurulup sayfa yenilendi, ana sayfa anında son verilerle
   açıldı; web 557 test, tsc, lint, build.
+
+## 2026-12-23 — 2.0: telefonda çalışan uygulama (`feature/local-first`)
+
+- **Sunucu sorunu:** canlı kontrolde API ayaktaydı; keep-alive kayıtlarındaki 25–30 Kasım hataları Neon'un aylık
+  kotasını gösteriyor (panelden doğrulanmadı). Çözüm: veri telefonda (`web/src/local`, IndexedDB), sunucuya günde bir
+  birleşik yedek (`V30__backups.sql`, `GET/PUT /api/v1/backup`, sürüm çakışmasında 409 → birleştir → yeniden dene).
+  Eski hesapların verisi ilk açılışta bir kez aktarılır. `keep-alive.yml` ve çevrimdışı kuyruk (outbox) kaldırıldı.
+- **Antrenman ve rutin:** artış önerisi yok; satırlar geçen seferin aynısı. Sınırsız set, araya hareket ekleme,
+  sürükleyerek sıralama (`useSortable`), "Rutini bu antrenmana göre güncelle", geçmiş antrenmanı plan olarak tekrar.
+- **Klavye:** pencere `visualViewport` ile klavyenin üstünde kalıyor, Kaydet sabit; set sayısı düğmeleri klavyeyi
+  kapatmıyor; dışarı dokunmak yazılanı silmiyor.
+- **Hareket seçici:** favoriler, son kullanılanlar, çoklu seçim, yazım hatasına dayanıklı arama + Türkçe adlar.
+- **Grup:** davet tek satır + `/j/KOD` linki; spor karşılaştırması Riot hesabı istemiyor; İlerleme'de kısayol.
+- **Bulunan hatalar:** eksik sorgu parametresi 500 dönüyordu (şimdi 400); silinen rutin antrenmanda bağlı kalıyordu;
+  yüzen "+" düğmesi ✓ düğmelerini örtüyordu.
+- CLAUDE.md: kodu artık doğrudan Claude yazıyor.
+- **Denenmedi:** gerçek iPhone ve Android'de klavye ile sürükleme (tarayıcıda 375 px ile denendi).
+
+**Sıradaki adımlar:**
+1. Birleştir, yayınla (önce API, sonra web), telefonda dene.
+
+## 2026-12-23 — Siyah tasarım: ekranda tek iş (`feature/focus-design`, `feature/local-first` üstünde)
+
+- **Görünüm:** siyah zemin, beyaz vurgu, Barlow + Barlow Condensed (telefonda saklı). Yeşil yalnızca "kazandı/daha iyi"
+  demek. Açık tema kaldırıldı. Alt menü yalnız yazı; diğer sekmelerde kutular yerine bölümler.
+- **Set ekranı** (`pages/setscreen`): bir hareket tam ekran; ağırlığa göre çizilen plakalar (bar, dambıl, makine, vücut
+  ağırlığı, kardiyo), tekrar sayısına tek dokunuşla kayıt, "Geri al", basılı tutunca hızlanan −/+, büyük dinlenme
+  sayacı, ekran açık kalıyor. Hareket listesi ve ekipman seçimi ayrı pencerelerde; ekipman seçimi yalnız bu telefonda.
+- **Ana ekran:** sıradaki (ya da yarım kalan) antrenman tek başına; hafta, hedefler ve geçmiş aşağıda.
+- **Bulunan hatalar:** sürüklenen hareket en başa/en sona gidemiyordu; uygulama kapanınca bugün değişen ağırlık
+  unutuluyordu; geri alınan setin rekor mesajı kalıyordu; tüm düğmeler bozuk bir CSS kuralı yüzünden %94 boyuttaydı.
+- **Doğrulama:** web 626 test, tsc, lint, build; tarayıcıda 375×812 ve 375×667. Backend değişmedi.
+- **Denenmedi:** gerçek iPhone ve Android. README ekran görüntüleri eski tasarımdan.
+
+**Sıradaki adımlar:**
+1. Telefonda dene, sonra README ekran görüntülerini yenile.

@@ -1,6 +1,6 @@
 import type { CreationOptionsJson, CredentialJson, RequestOptionsJson } from '../lib/webauthn'
 import { request, requestFile } from './client'
-import type { AuthResponse, CardioHistory, GroupTraining, LolDeepStats, LolGroup, LolGroupDuo, LolGroupLive, LolLiveGame, LolMastery, LolMatchDetail, LolPlayer, LolPlayerDetail, LolRankPoint, LolRankQueue, LolStatsQueue, LolStatsWindow, LolTimeline, CatalogFood, MuscleStats, Exercise, FoodEntry, FoodInput, FrequentFood, NutritionDay, NutritionGoals, Page, Passkey, PasskeyCeremony, PersonalRecord, PlanItem, Profile, Program, ProgressPoint, Routine, RoutineInput, SetInput, Streak, WeeklyVolume, WeightEntry, WeightHistory, WorkoutDetail, WorkoutRecap, WorkoutSet, WaterDay, WorkoutSummary } from './types'
+import type { AuthResponse, CardioHistory, GroupTraining, LolDeepStats, LolGroup, LolGroupDuo, LolGroupLive, LolLiveGame, LolMastery, LolMatchDetail, LolPlayer, LolPlayerDetail, LolRankPoint, LolRankQueue, LolStatsQueue, LolStatsWindow, LolTimeline, CatalogFood, MuscleStats, Exercise, FoodEntry, FoodInput, FrequentFood, NutritionDay, NutritionGoals, Page, Passkey, PasskeyCeremony, PersonalRecord, PlanEntryInput, PlanItem, Profile, Program, ProgressPoint, Routine, RoutineInput, SetInput, Streak, WeeklyVolume, WeightEntry, WeightHistory, WorkoutDetail, WorkoutRecap, WorkoutSet, WaterDay, WorkoutSummary } from './types'
 
 export const api = {
   register: (email: string, password: string) =>
@@ -12,10 +12,14 @@ export const api = {
   createExercise: (name: string, muscleGroup: string | null, bodyweight: boolean) =>
     request<Exercise>('/api/v1/exercises', { method: 'POST', body: { name, muscleGroup, bodyweight } }),
 
+  setFavorite: (id: number, favorite: boolean) =>
+    request<void>(`/api/v1/exercises/${id}/favorite`, { method: 'PUT', body: { favorite }, responseType: 'none' }),
+
   workouts: (page: number, size = 20) => request<Page<WorkoutSummary>>(`/api/v1/workouts?page=${page}&size=${size}`),
   workout: (id: number) => request<WorkoutDetail>(`/api/v1/workouts/${id}`),
-  createWorkout: (workoutDate: string, notes: string | null) =>
-    request<WorkoutDetail>('/api/v1/workouts', { method: 'POST', body: { workoutDate, notes } }),
+  /** With a plan the workout opens with those exercises, ready to be logged */
+  createWorkout: (workoutDate: string, notes: string | null, plan: PlanEntryInput[] = []) =>
+    request<WorkoutDetail>('/api/v1/workouts', { method: 'POST', body: { workoutDate, notes, plan } }),
   updateWorkout: (id: number, workoutDate: string, notes: string | null) =>
     request<WorkoutDetail>(`/api/v1/workouts/${id}`, { method: 'PUT', body: { workoutDate, notes } }),
   deleteWorkout: (id: number) => request<void>(`/api/v1/workouts/${id}`, { method: 'DELETE', responseType: 'none' }),
@@ -36,6 +40,7 @@ export const api = {
   startRoutine: (id: number, workoutDate?: string) =>
     request<WorkoutDetail>(`/api/v1/routines/${id}/start`, { method: 'POST', body: workoutDate ? { workoutDate } : {} }),
   workoutPlan: (workoutId: number) => request<PlanItem[]>(`/api/v1/workouts/${workoutId}/plan`),
+  savePlan: (workoutId: number, plan: PlanEntryInput[]) => request<PlanItem[]>(`/api/v1/workouts/${workoutId}/plan`, { method: 'PUT', body: plan }),
   workoutRecap: (workoutId: number) => request<WorkoutRecap>(`/api/v1/workouts/${workoutId}/summary`),
 
   personalRecords: () => request<PersonalRecord[]>('/api/v1/stats/prs'),
@@ -52,8 +57,7 @@ export const api = {
   copyDay: (date: string, sourceDate: string) => request<FoodEntry[]>(`/api/v1/nutrition/days/${date}/copy-from/${sourceDate}`, { method: 'POST' }),
   deleteFood: (id: number) => request<void>(`/api/v1/nutrition/entries/${id}`, { method: 'DELETE', responseType: 'none' }),
   frequentFoods: () => request<FrequentFood[]>('/api/v1/nutrition/frequent'),
-  // The response is cached for a day; the app version in the URL makes each release fetch the list anew
-  foods: () => request<CatalogFood[]>(`/api/v1/foods?v=${__APP_VERSION__}`),
+  foods: () => request<CatalogFood[]>('/api/v1/foods'),
   program: (today: string) => request<Program>(`/api/v1/program?today=${today}`),
   setBlock: (today: string, startDate: string, weeks: number) =>
     request<Program>(`/api/v1/program/block?today=${today}`, { method: 'PUT', body: { startDate, weeks } }),

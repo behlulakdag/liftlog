@@ -24,8 +24,8 @@ export default defineConfig({
         start_url: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#151618',
-        theme_color: '#151618',
+        background_color: '#0e0f10',
+        theme_color: '#0e0f10',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -34,7 +34,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Only the app shell is cached; API data always comes from the server so it is never stale
+        // The whole app, exercise and food lists included, so it opens without a connection. The user's own data is
+        // in IndexedDB (src/local), not in this cache
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The font packages ship every script; only Latin (with Turkish letters in latin-ext) is ever shown.
         // Other subsets still load from the server through unicode-range if a name ever needs them.

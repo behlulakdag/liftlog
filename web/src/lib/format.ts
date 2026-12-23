@@ -58,12 +58,14 @@ export function errorMessage(error: unknown): string {
   }
 }
 
-/**
- * A new workout cannot wait in the offline queue: its sets need the id the server hands out. So
- * without signal the message says to start it online, after which sets can be logged offline.
- */
-export function startWorkoutErrorMessage(error: unknown): string {
-  return error instanceof AppError && error.kind === 'network' ? t.startWorkoutOnline : errorMessage(error)
+/** "5 minutes ago", "yesterday"; "now" within the first minute. */
+export function formatRelativeTime(at: number, now = Date.now()): string {
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const minutes = Math.max(0, Math.floor((now - at) / 60_000))
+  if (minutes < 1) return relative.format(0, 'second')
+  if (minutes < 60) return relative.format(-minutes, 'minute')
+  if (minutes < 24 * 60) return relative.format(-Math.floor(minutes / 60), 'hour')
+  return relative.format(-Math.floor(minutes / (24 * 60)), 'day')
 }
 
 /** How a set's load reads: "100 kg", or for bodyweight exercises "Bodyweight" / "BW + 10 kg". */

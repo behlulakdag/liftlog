@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
-import { RestTimerContext } from './contexts'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { RestClockContext, RestTimerContext } from './contexts'
 import { beep, vibrate } from '../lib/feedback'
 import { t } from '../lib/i18n'
 import { formatClock } from '../lib/workoutLogic'
@@ -14,8 +14,9 @@ function preferredSeconds() {
 }
 
 /**
- * Floating countdown started after each saved set. It keeps an absolute end time instead of
- * counting ticks, so it stays correct when the phone locks or the tab is throttled.
+ * Countdown started after each saved set. It keeps an absolute end time instead of counting ticks, so it stays
+ * correct when the phone locks or the tab is throttled. The set screen draws it large through RestClockContext;
+ * on every other screen it floats above the page (the stylesheet hides the floating one on the set screen).
  */
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [endsAt, setEndsAt] = useState<number | null>(null)
@@ -37,16 +38,20 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     setFinished(false)
   }, [])
 
-  const adjust = (delta: number) => {
-    if (endsAt === null) return
-    const remaining = Math.max(0, endsAt - Date.now())
-    const next = Math.max(STEP_SECONDS * 1000, remaining + delta * 1000)
-    setEndsAt(Date.now() + next)
-    // Remember the user's preference for the next set
-    const preferred = Math.max(STEP_SECONDS, total + delta)
-    setTotal(preferred)
-    localStorage.setItem(PREFERRED_KEY, String(preferred))
-  }
+  const adjust = useCallback(
+    (delta: number) => {
+      if (endsAt === null) return
+      const remaining = Math.max(0, endsAt - Date.now())
+      const next = Math.max(STEP_SECONDS * 1000, remaining + delta * 1000)
+      setNow(Date.now())
+      setEndsAt(Date.now() + next)
+      // Remember the user's preference for the next set
+      const preferred = Math.max(STEP_SECONDS, total + delta)
+      setTotal(preferred)
+      localStorage.setItem(PREFERRED_KEY, String(preferred))
+    },
+    [endsAt, total],
+  )
 
   useEffect(() => {
     if (endsAt === null || finished) return
@@ -73,9 +78,16 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const remainingSeconds = endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000))
   const progress = endsAt === null ? 0 : Math.max(0, 1 - remainingSeconds / total)
 
+  const api = useMemo(() => ({ start, stop }), [start, stop])
+  const running = endsAt !== null && !finished
+  const clock = useMemo(
+    () => ({ secondsLeft: running ? remainingSeconds : null, justEnded: finished, adjust }),
+    [running, remainingSeconds, finished, adjust],
+  )
+
   return (
-    <RestTimerContext.Provider value={{ start }}>
-      {children}
+    <RestTimerContext.Provider value={api}>
+      <RestClockContext.Provider value={clock}>{children}</RestClockContext.Provider>
       {endsAt !== null && (
         <div className={finished ? 'rest-timer done' : 'rest-timer'} role="timer" aria-live="polite">
           <div className="rest-ring" style={{ '--progress': Math.min(1, progress) } as CSSProperties}>

@@ -1,5 +1,7 @@
 package com.behlul.liftlog.service;
 
+import com.behlul.liftlog.dto.BackupDtos.TrainingFacts;
+import com.behlul.liftlog.dto.BackupDtos.WorkoutFacts;
 import com.behlul.liftlog.dto.GroupTrainingDtos.LiftBest;
 import com.behlul.liftlog.exception.FieldValidationException;
 import com.behlul.liftlog.repository.UserLiftSet;
@@ -11,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,8 +60,26 @@ class GroupTrainingServiceTest {
     }
 
     @Test
+    void aBackupGivesTheSameKindOfNumbers() {
+        TrainingFacts facts = new TrainingFacts("Ali", List.of(
+                new WorkoutFacts(TO, 4, new BigDecimal("1200.5")),
+                new WorkoutFacts(FROM, 2, new BigDecimal("300")),
+                new WorkoutFacts(FROM.minusDays(1), 9, new BigDecimal("9000"))),
+                Map.of("Squat", new BigDecimal("120")));
+
+        TrainingNumbers numbers = GroupTrainingService.summarize(facts, FROM, TO);
+
+        assertThat(numbers.workouts()).isEqualTo(2);
+        assertThat(numbers.sets()).isEqualTo(6);
+        assertThat(numbers.totalVolumeKg()).isEqualByComparingTo("1500.5");
+        assertThat(numbers.weekStreak()).isEqualTo(2);
+        assertThat(numbers.best()).extracting(LiftBest::estimated1rmKg)
+                .containsExactly(null, new BigDecimal("120"), null, null);
+    }
+
+    @Test
     void onlySevenOrThirtyDaysAreAccepted() {
-        GroupTrainingService service = new GroupTrainingService(null, null, null, null, Clock.systemUTC());
+        GroupTrainingService service = new GroupTrainingService(null, null, null, null, null, null, Clock.systemUTC());
         assertThatThrownBy(() -> service.training(14, TO)).isInstanceOf(FieldValidationException.class);
     }
 }

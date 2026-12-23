@@ -140,7 +140,7 @@ describe('SignedOutScreen', () => {
     const { ConfirmProvider } = await import('./Confirm')
     render(
       <ConfirmProvider>
-        <SignedOutScreen onRestored={vi.fn()} onStartFresh={vi.fn()} />
+        <SignedOutScreen onSkip={vi.fn()} onRestored={vi.fn()} onStartFresh={vi.fn()} />
       </ConfirmProvider>,
     )
     const user = userEvent.setup()

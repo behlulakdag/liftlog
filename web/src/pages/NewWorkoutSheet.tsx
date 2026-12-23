@@ -6,11 +6,9 @@ import { queryKeys } from '../api/queryKeys'
 import type { Page, Routine, WorkoutSummary } from '../api/types'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/contexts'
-import { CloudOffIcon } from '../components/Icons'
-import { useOnline } from '../components/useOutbox'
-import { formatShortDate, startWorkoutErrorMessage, toIsoDate } from '../lib/format'
+import { errorMessage, formatShortDate, toIsoDate } from '../lib/format'
 import { t } from '../lib/i18n'
-import { routineSummary } from '../lib/routineLogic'
+import { planFromSets, routineSummary } from '../lib/routineLogic'
 import type { RoutineTemplate } from '../lib/routineTemplates'
 import { pickTemplates } from '../lib/workoutLogic'
 import { TemplateCards, TemplatePreview } from './RoutineTemplates'
@@ -26,7 +24,6 @@ export function NewWorkoutSheet({ routines = [], offerTemplates = false, onClose
   const [busy, setBusy] = useState<'creating' | 'copying' | null>(null)
   const routine = useStartRoutine(onClose)
   const [template, setTemplate] = useState<RoutineTemplate | null>(null)
-  const online = useOnline()
 
   const cached = queryClient.getQueryData<InfiniteData<Page<WorkoutSummary>>>(queryKeys.workouts)
   const templates = pickTemplates(cached?.pages.flatMap((page) => page.content) ?? [])
@@ -36,19 +33,14 @@ export function NewWorkoutSheet({ routines = [], offerTemplates = false, onClose
     setBusy(template ? 'copying' : 'creating')
     try {
       const name = notes.trim() || template?.notes || null
-      const workout = await api.createWorkout(date, name)
-      if (template) {
-        const source = await api.workout(template.id)
-        // Sequential on purpose: the server numbers sets in arrival order
-        for (const set of source.sets) {
-          await api.addSet(workout.id, { exerciseId: set.exerciseId, reps: set.reps, weightKg: set.weightKg, rpe: null })
-        }
-      }
+      // Copied as open rows, not as finished sets: nothing counts until it is ticked off
+      const plan = template ? planFromSets((await api.workout(template.id)).sets) : []
+      const workout = await api.createWorkout(date, name, plan)
       await queryClient.invalidateQueries({ queryKey: queryKeys.workouts })
       onClose()
       navigate(`/workouts/${workout.id}`, { viewTransition: true })
     } catch (error) {
-      toast({ message: startWorkoutErrorMessage(error) })
+      toast({ message: errorMessage(error) })
       setBusy(null)
     }
   }
@@ -65,12 +57,6 @@ export function NewWorkoutSheet({ routines = [], offerTemplates = false, onClose
   return (
     <Sheet title={t.newWorkout} onClose={onClose}>
       <div className="stack">
-        {!online && (
-          <p className="new-workout-offline" role="note" data-testid="start-online-note">
-            <CloudOffIcon size={20} />
-            {t.startWorkoutOnline}
-          </p>
-        )}
         {routines.length === 0 && offerTemplates && (
           <section aria-label={t.readyTemplates}>
             <h3 className="section-title" style={{ margin: 0 }}>

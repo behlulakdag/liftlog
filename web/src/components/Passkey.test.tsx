@@ -248,8 +248,9 @@ describe('Workouts reminder banner', () => {
 })
 
 describe('Coming back with Face ID', () => {
-  it('the welcome screen offers it only where passkeys work', () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })))
+  it('the welcome screen offers it only where passkeys work', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(null, { status: 200 }))
+    vi.stubGlobal('fetch', fetch)
     renderWith(<WelcomeScreen onStart={vi.fn()} onRestored={vi.fn()} />)
     expect(screen.queryByTestId('passkey-restore')).not.toBeInTheDocument()
     cleanup()
@@ -258,6 +259,8 @@ describe('Coming back with Face ID', () => {
     renderWith(<WelcomeScreen onStart={vi.fn()} onRestored={vi.fn()} />)
     expect(screen.getByText(t.passkeyRestore)).toBeInTheDocument()
     expect(screen.getByText(t.haveRecoveryCode)).toBeInTheDocument()
+    // Its requests run on after the first render; left alone they would land in the next test's fetch
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith('/passkey/options'))).toBe(true))
   })
 
   it('the welcome screen fetches the Face ID options only after its server wake-up ping', async () => {

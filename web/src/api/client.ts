@@ -49,6 +49,8 @@ type TokenSource = {
   getToken: () => string | null
   /** Called with the token that got a 401 (expired or revoked), which may no longer be the current one. */
   onUnauthorized: (rejectedToken: string) => void
+  /** Gets a token when there is none; the app itself no longer waits for one before it opens. */
+  signIn?: () => Promise<void>
 }
 
 let tokenSource: TokenSource = { getToken: () => null, onUnauthorized: () => {} }
@@ -57,7 +59,7 @@ export function configureAuth(source: TokenSource) {
   tokenSource = source
 }
 
-interface RequestOptions {
+export interface RequestOptions {
   method?: string
   body?: unknown
   /** Raw body such as an image; sent as-is with its own content type. */
@@ -67,9 +69,19 @@ interface RequestOptions {
   responseType?: 'json' | 'blob' | 'none'
 }
 
+/** Answers a request on the phone itself, or returns null for one that belongs to the server. */
+export type LocalHandler = (path: string, options?: RequestOptions) => Promise<unknown> | null
+
+let localHandler: LocalHandler = () => null
+
+export function configureLocal(handler: LocalHandler) {
+  localHandler = handler
+}
+
 /** Sends the request and turns a failed status into an AppError; callers read the body they expect. */
-async function send(path: string, options: RequestOptions): Promise<Response> {
+async function send(path: string, options: RequestOptions, retried = false): Promise<Response> {
   const { method = 'GET', body, blob, anonymous = false } = options
+  if (!anonymous && !tokenSource.getToken()) await tokenSource.signIn?.()
   const headers: Record<string, string> = {}
   const token = anonymous ? null : tokenSource.getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -89,14 +101,23 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && token) tokenSource.onUnauthorized(token)
+    if (response.status === 401 && token) {
+      tokenSource.onUnauthorized(token)
+      // The token ran out: sign in again and repeat the request once, so the user never notices
+      if (tokenSource.signIn && !retried) return send(path, options, true)
+    }
     const errorBody = (await response.json().catch(() => null)) as ApiErrorBody | null
     throw errorFromResponse(response.status, errorBody)
   }
   return response
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (localHandler(path, options) as Promise<T> | null) ?? remoteRequest<T>(path, options)
+}
+
+/** Always goes to the server, also for data the phone answers itself */
+export async function remoteRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { responseType = 'json' } = options
   const response = await send(path, options)
   if (responseType === 'none' || response.status === 204) return undefined as T
@@ -112,6 +133,8 @@ export interface DownloadedFile {
 
 /** A file download that still carries the bearer token, which a plain link to the API cannot. */
 export async function requestFile(path: string): Promise<DownloadedFile> {
+  const local = localHandler(path)
+  if (local) return (await local) as DownloadedFile
   const response = await send(path, {})
   return { blob: await response.blob(), filename: filenameFromDisposition(response.headers.get('Content-Disposition')) }
 }

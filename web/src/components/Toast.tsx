@@ -25,6 +25,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       current.current = next
       setToast(next)
       timer.current = setTimeout(() => dismiss(true), options.durationMs ?? 4000)
+      return () => {
+        if (current.current === next) dismiss(true)
+      }
     },
     [dismiss],
   )

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -202,7 +203,11 @@ describe('progress page', () => {
       '/api/v1/stats/muscles': muscleRoute,
     })
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
-    renderWithClient(<ProgressPage />)
+    renderWithClient(
+      <MemoryRouter>
+        <ProgressPage />
+      </MemoryRouter>,
+    )
 
     const card = await screen.findByTestId('muscle-map-card')
     expect(within(card).getByRole('heading', { name: t.muscleMapTitle })).toBeInTheDocument()

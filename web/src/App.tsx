@@ -1,9 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AppError } from './api/client'
-import { cacheAccountKey } from './api/session'
 import { ConfirmProvider } from './components/Confirm'
 import { Layout } from './components/Layout'
 import { RestTimerProvider } from './components/RestTimer'
@@ -11,7 +9,7 @@ import { RouteError } from './components/RouteError'
 import { ToastProvider } from './components/Toast'
 import { prefetchRoutePages } from './routing/pageLoaders'
 import { pageRoutes } from './routing/pageRoutes'
-import { QUERY_CACHE_MAX_AGE_MS, queryPersister, shouldKeepQuery } from './lib/queryCache'
+import { installLocalData } from './local'
 import { SessionGate } from './SessionGate'
 
 const queryClient = new QueryClient({
@@ -21,11 +19,18 @@ const queryClient = new QueryClient({
       retry: (failureCount, error) =>
         failureCount < 2 && error instanceof AppError && (error.kind === 'network' || error.kind === 'server'),
       staleTime: 30_000,
-      // Kept in memory as long as on the phone, so a screen restored from the cache is not dropped before it is shown
-      gcTime: QUERY_CACHE_MAX_AGE_MS,
+      // Most answers come from the phone itself, so nothing may wait for a connection
+      networkMode: 'always',
     },
+    mutations: { networkMode: 'always' },
   },
 })
+
+// Data that arrived from a backup can touch any screen
+installLocalData({ onMerged: () => void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'lol' }) })
+
+// Older versions kept copies of the server's answers here; the phone's own database replaced them
+localStorage.removeItem('liftlog.queryCache.v1')
 
 // The inner error boundary keeps the bottom nav around a broken page; the outer one catches the layout itself
 const router = createBrowserRouter([
@@ -43,16 +48,7 @@ export function App() {
   }, [])
 
   return (
-    // Opens on the last saved screens at once and refetches behind them; offline they stay visible
-    <PersistQueryClientProvider
-      client={queryClient}
-      persistOptions={{
-        persister: queryPersister,
-        maxAge: QUERY_CACHE_MAX_AGE_MS,
-        buster: cacheAccountKey(),
-        dehydrateOptions: { shouldDehydrateQuery: shouldKeepQuery },
-      }}
-    >
+    <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <ConfirmProvider>
           <RestTimerProvider>
@@ -62,6 +58,6 @@ export function App() {
           </RestTimerProvider>
         </ConfirmProvider>
       </ToastProvider>
-    </PersistQueryClientProvider>
+    </QueryClientProvider>
   )
 }

@@ -9,7 +9,7 @@ import { swipeTarget, TAB_PATHS, tabIndexOf } from '../lib/tabSwipe'
  * and the body map, where a slightly sliding tap on a muscle must not switch tabs.
  */
 const OWNS_HORIZONTAL_GESTURE =
-  '.swipe, .chip-row, .recharts-wrapper, .data-table-scroll, input, textarea, select, .sheet-backdrop, .menu, .body-map'
+  '.swipe, .chip-row, .recharts-wrapper, .data-table-scroll, input, textarea, select, .sheet-backdrop, .menu, .body-map, .drag-handle'
 
 /**
  * True when the finger landed in something that scrolls sideways (a strip of routine chips or template
