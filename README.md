@@ -36,8 +36,8 @@ the same JWT-secured Spring Boot REST API backed by PostgreSQL, packaged with Do
 - **League friend groups:** create a group, share its 10-character invite code, and everyone who joins links their own Riot account to one shared board. The owner can rename, issue a new code and remove members; one refresh per player at a time across all viewers (row claim with `SKIP LOCKED`).
 - **Progress:** heaviest set and best estimated 1RM per exercise, an e1RM trend chart and weekly training volume.
 - **PR alerts:** the app celebrates when a new set beats your previous best.
-- **English and Turkish UI**, light and dark theme following the system.
-- **Look:** a flat "training equipment" style: near-black panels with hairline borders, one lime signal color (olive in light mode), Barlow Condensed for titles and numbers, one drawn SVG icon set instead of emoji. Fonts are self-hosted so the installed app works offline.
+- **English and Turkish UI.**
+- **Look:** black, one task per screen: during a workout the set fills the screen, with the plates drawn for the weight on the bar and one tap to log the reps. Barlow and Barlow Condensed, white as the only accent, green only for "better" or "won". Fonts are self-hosted so the installed app works offline.
 - **Motion:** View Transitions (the tapped workout card morphs into the detail page), a spring-animated nav pill, skeleton loaders shaped like the real cards, count-up totals and a glowing PR tag.
 
 ## Tech stack

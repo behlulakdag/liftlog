@@ -808,4 +808,19 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
 
 **Sıradaki adımlar:**
 1. Birleştir, yayınla (önce API, sonra web), telefonda dene.
-2. Tasarım yönünü seç.
+
+## 2026-12-23 — Siyah tasarım: ekranda tek iş (`feature/focus-design`, `feature/local-first` üstünde)
+
+- **Görünüm:** siyah zemin, beyaz vurgu, Barlow + Barlow Condensed (telefonda saklı). Yeşil yalnızca "kazandı/daha iyi"
+  demek. Açık tema kaldırıldı. Alt menü yalnız yazı; diğer sekmelerde kutular yerine bölümler.
+- **Set ekranı** (`pages/setscreen`): bir hareket tam ekran; ağırlığa göre çizilen plakalar (bar, dambıl, makine, vücut
+  ağırlığı, kardiyo), tekrar sayısına tek dokunuşla kayıt, "Geri al", basılı tutunca hızlanan −/+, büyük dinlenme
+  sayacı, ekran açık kalıyor. Hareket listesi ve ekipman seçimi ayrı pencerelerde; ekipman seçimi yalnız bu telefonda.
+- **Ana ekran:** sıradaki (ya da yarım kalan) antrenman tek başına; hafta, hedefler ve geçmiş aşağıda.
+- **Bulunan hatalar:** sürüklenen hareket en başa/en sona gidemiyordu; uygulama kapanınca bugün değişen ağırlık
+  unutuluyordu; geri alınan setin rekor mesajı kalıyordu; tüm düğmeler bozuk bir CSS kuralı yüzünden %94 boyuttaydı.
+- **Doğrulama:** web 626 test, tsc, lint, build; tarayıcıda 375×812 ve 375×667. Backend değişmedi.
+- **Denenmedi:** gerçek iPhone ve Android. README ekran görüntüleri eski tasarımdan.
+
+**Sıradaki adımlar:**
+1. Telefonda dene, sonra README ekran görüntülerini yenile.
