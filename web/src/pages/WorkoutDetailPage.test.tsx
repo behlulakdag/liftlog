@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Exercise, PlanItem, WorkoutDetail, WorkoutSet } from '../api/types'
+import type { Exercise, PlanEntryInput, PlanItem, WorkoutDetail, WorkoutSet } from '../api/types'
 import { ConfirmProvider } from '../components/Confirm'
 import { RestTimerContext, ToastContext, type ToastOptions } from '../components/contexts'
 import { formatKg } from '../lib/format'
@@ -18,13 +18,9 @@ const bench: PlanItem = {
   name: 'Bench Press',
   bodyweight: false,
   plannedSets: 3,
-  loggedSets: 0,
   targetReps: 8,
-  suggestedWeightKg: 82.5,
-  lastWeightKg: 80,
-  lastReps: [8, 8, 8],
-  suggestion: 'INCREASE',
-  increaseKg: 2.5,
+  lastSets: [8, 8, 8].map((reps) => ({ weightKg: 80, reps })),
+  lastDate: '2026-10-12',
 }
 
 const deadlift: PlanItem = {
@@ -33,16 +29,14 @@ const deadlift: PlanItem = {
   name: 'Deadlift',
   plannedSets: 1,
   targetReps: 5,
-  suggestedWeightKg: null,
-  lastWeightKg: null,
-  lastReps: [],
-  suggestion: 'FIRST',
-  increaseKg: null,
+  lastSets: [],
+  lastDate: null,
 }
 
 /** A workout started from routine 3, with a server that stores posted sets and derives the plan from them. */
 function workoutServer({ routineId = 3 as number | null, plan = [bench, deadlift], notes = 'Push day', postSet }: { routineId?: number | null; plan?: PlanItem[]; notes?: string | null; postSet?: Handler } = {}) {
   const sets: WorkoutSet[] = []
+  let current = plan
   const detail = (): WorkoutDetail => ({ id: 7, workoutDate: '2026-10-19', notes, totalVolumeKg: 0, sets, ...(routineId === null ? {} : { routineId }) })
   const storeSet = (body: unknown) => {
     const input = body as { exerciseId: number; reps: number; weightKg: number }
@@ -53,10 +47,24 @@ function workoutServer({ routineId = 3 as number | null, plan = [bench, deadlift
   }
   const calls = fakeServer({
     'GET /api/v1/workouts/7': () => jsonResponse(200, detail()),
-    'GET /api/v1/workouts/7/plan': () =>
-      jsonResponse(200, plan.map((p) => ({ ...p, loggedSets: sets.filter((s) => s.exerciseId === p.exerciseId).length }))),
+    'GET /api/v1/workouts/7/plan': () => jsonResponse(200, current),
+    'PUT /api/v1/workouts/7/plan': (body) => {
+      current = (body as PlanEntryInput[]).map((entry) => ({
+        ...(plan.find((p) => p.exerciseId === entry.exerciseId) ?? { ...deadlift, name: 'Squat' }),
+        exerciseId: entry.exerciseId,
+        plannedSets: entry.sets,
+        targetReps: entry.targetReps,
+      }))
+      return jsonResponse(200, current)
+    },
+    'GET /api/v1/routines': () => jsonResponse(200, [{ id: 3, name: 'Push A', exercises: [] }]),
+    'PUT /api/v1/routines/3': (body) => jsonResponse(200, { id: 3, ...(body as object) }),
+    'DELETE /api/v1/sets/100': () => {
+      sets.splice(0, 1)
+      return jsonResponse(204, undefined)
+    },
     'GET /api/v1/profile': () => jsonResponse(200, { id: 1, displayName: null, heightCm: null, bodyWeightKg: 80, avatarVersion: null }),
-    'GET /api/v1/exercises': () => jsonResponse(200, []),
+    'GET /api/v1/exercises': () => jsonResponse(200, [{ id: 5, name: 'Squat', muscleGroup: 'Legs', custom: false, bodyweight: false }]),
     'POST /api/v1/workouts/7/sets': (body) => (postSet ? postSet(body) : storeSet(body)),
     'POST /api/v1/routines/from-workout/7': (body) => jsonResponse(201, { id: 9, name: (body as { name: string }).name, exercises: [] }),
   })
@@ -100,14 +108,14 @@ afterEach(() => {
 })
 
 describe('workout mode', () => {
-  it('shows the planned rows prefilled with the suggestion and the progression tag', async () => {
+  it('shows the open rows exactly as lifted last time, with nothing added', async () => {
     workoutServer()
     renderDetail()
     const card = await benchCard()
-    expect(within(card).getByText(t.suggestIncreaseKg(formatKg(2.5)))).toBeInTheDocument()
+    expect(within(card).getByText(t.lastTime('80 kg × 8 · 8 · 8'))).toBeInTheDocument()
     expect(within(card).getAllByRole('button', { name: startsWith(t.weightKg) })).toHaveLength(3)
-    expect(within(card).getAllByText(t.kg(formatKg(82.5)))).toHaveLength(3)
-    expect(within(await screen.findByTestId('plan-card-2')).getByText(t.suggestFirst)).toBeInTheDocument()
+    expect(within(card).getAllByText(t.kg(formatKg(80)))).toHaveLength(3)
+    expect(within(await screen.findByTestId('plan-card-2')).getByText(t.emptyWeight)).toBeInTheDocument()
   })
 
   it('logs a planned row in one request and starts the rest timer', async () => {
@@ -119,7 +127,7 @@ describe('workout mode', () => {
     await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
 
     await waitFor(() => expect(within(card).queryByRole('button', { name: t.logPlannedSet(1) })).not.toBeInTheDocument())
-    expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 1, reps: 8, weightKg: 82.5, rpe: null }])
+    expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 1, reps: 8, weightKg: 80, rpe: null }])
     expect(startRest).toHaveBeenCalledTimes(1)
     // The row became a normal logged set and two planned rows are left
     expect(within(card).getByText(t.setsLeft(2))).toBeInTheDocument()
@@ -140,10 +148,10 @@ describe('workout mode', () => {
     for (let i = 0; i < 12; i++) await user.click(within(card).getByRole('button', { name: t.fewerReps }))
     await user.click(within(card).getByRole('button', { name: t.moreReps }))
 
-    expect(within(card).getAllByText(t.kg(formatKg(85)))).toHaveLength(3)
+    expect(within(card).getAllByText(t.kg(formatKg(82.5)))).toHaveLength(3)
     await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
     await waitFor(() => expect(posts(calls)).toHaveLength(1))
-    expect(posts(calls)[0].body).toEqual({ exerciseId: 1, reps: 2, weightKg: 85, rpe: null })
+    expect(posts(calls)[0].body).toEqual({ exerciseId: 1, reps: 2, weightKg: 82.5, rpe: null })
   })
 
   it('opens the steppers instead of logging when a first-time lift has no weight', async () => {
@@ -178,13 +186,12 @@ describe('workout mode', () => {
     expect(posts(calls)).toHaveLength(1)
   })
 
-  it('starts bodyweight exercises at no added load and suggests one more rep', async () => {
-    const pullUps: PlanItem = { ...bench, exerciseId: 5, name: 'Pull-up', bodyweight: true, suggestedWeightKg: 0, lastWeightKg: 0, increaseKg: null, suggestedReps: 9 }
+  it('repeats bodyweight exercises without added load', async () => {
+    const pullUps: PlanItem = { ...bench, exerciseId: 5, name: 'Pull-up', bodyweight: true, lastSets: [{ weightKg: 0, reps: 9 }] }
     const { calls } = workoutServer({ plan: [pullUps] })
     const user = renderDetail()
     const card = await screen.findByTestId('plan-card-5')
 
-    expect(within(card).getByText(t.suggestMoreReps(1))).toBeInTheDocument()
     expect(within(card).getAllByText(t.bodyweightOnly)).toHaveLength(3)
     await user.click(within(card).getAllByRole('button', { name: startsWith(t.addedWeightKg) })[0])
     await user.click(within(card).getByRole('button', { name: t.heavier(formatKg(2.5)) }))
@@ -194,11 +201,54 @@ describe('workout mode', () => {
     await waitFor(() => expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 5, reps: 9, weightKg: 2.5, rpe: null }]))
   })
 
-  it('keeps the normal list for workouts without a routine (and older servers)', async () => {
-    const { calls } = workoutServer({ routineId: null })
-    renderDetail()
+  it('lets a planned exercise get one more set than planned', async () => {
+    const { calls } = workoutServer({ plan: [deadlift] })
+    const user = renderDetail()
+    await user.click(await screen.findByRole('button', { name: `${t.moreSets}: Deadlift` }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual([{ exerciseId: 2, sets: 2, targetReps: 5 }]))
+    expect(await screen.findByRole('button', { name: t.logPlannedSet(2) })).toBeInTheDocument()
+  })
+
+  it('puts a picked exercise under the chosen card', async () => {
+    const { calls } = workoutServer()
+    const user = renderDetail()
+    await benchCard()
+    await user.click(screen.getByRole('button', { name: t.exerciseMenu('Bench Press') }))
+    await user.click(screen.getByRole('button', { name: t.addExerciseBelow }))
+    await user.click(await screen.findByRole('button', { name: 'Squat' }))
+    await user.click(screen.getByTestId('add-selected'))
+    await waitFor(() => expect(screen.getAllByTestId(/^plan-card-/).map((c) => c.dataset.testid)).toEqual(['plan-card-1', 'plan-card-5', 'plan-card-2']))
+    // Never done before, so it gets as many sets as the exercise above it
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toContainEqual({ exerciseId: 5, sets: 3, targetReps: null }))
+  })
+
+  it('starts an empty workout by adding exercises', async () => {
+    workoutServer({ routineId: null, plan: [] })
+    const user = renderDetail()
     expect(await screen.findByText(t.detailEmptyTitle)).toBeInTheDocument()
-    expect(calls.some((c) => c.path.endsWith('/plan'))).toBe(false)
+    await user.click(screen.getByTestId('fab-add-exercise'))
+    await user.click(await screen.findByRole('button', { name: 'Squat' }))
+    await user.click(screen.getByTestId('add-selected'))
+    expect(await screen.findByTestId('plan-card-5')).toBeInTheDocument()
+  })
+
+  it('updates the routine from the workout only when asked and confirmed', async () => {
+    const { calls } = workoutServer()
+    const user = renderDetail()
+    await benchCard()
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    await user.click(await screen.findByRole('button', { name: t.updateRoutineFromWorkout }))
+    expect(calls.some((c) => c.path === '/api/v1/routines/3')).toBe(false)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t.update }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/api/v1/routines/3')?.body).toEqual({
+        name: 'Push A',
+        exercises: [
+          { exerciseId: 1, sets: 3, targetReps: 8 },
+          { exerciseId: 2, sets: 1, targetReps: 5 },
+        ],
+      }),
+    )
   })
 })
 
@@ -283,7 +333,7 @@ describe('deleting asks first', () => {
 
 describe('save as routine', () => {
   it('is not offered on a workout without sets', async () => {
-    workoutServer({ routineId: null })
+    workoutServer({ routineId: null, plan: [] })
     const user = renderDetail()
     await screen.findByText(t.detailEmptyTitle)
     await user.click(screen.getByRole('button', { name: 'Menu' }))

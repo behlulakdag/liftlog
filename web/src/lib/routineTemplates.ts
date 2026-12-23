@@ -1,6 +1,6 @@
 import type { Exercise, RoutineExercise, RoutineInput } from '../api/types'
 import { t } from './i18n'
-import { clampRoutineSets, clampTargetReps, ROUTINE_MAX_EXERCISES, ROUTINE_NAME_MAX } from './routineLogic'
+import { clampSets, clampTargetReps, ROUTINE_NAME_MAX } from './routineLogic'
 
 // Ready-made routines. Exercises are listed by their exact built-in (English) names, not ids: ids differ
 // between databases, so a template is resolved against the user's own GET /exercises when it is used.
@@ -126,13 +126,13 @@ export function resolveTemplate(template: RoutineTemplate, catalog: Exercise[]):
       missing.push(item.name)
       continue
     }
-    if (used.has(match.id) || exercises.length >= ROUTINE_MAX_EXERCISES) continue
+    if (used.has(match.id)) continue
     used.add(match.id)
     exercises.push({
       exerciseId: match.id,
       name: match.name,
       bodyweight: match.bodyweight,
-      sets: clampRoutineSets(item.sets),
+      sets: clampSets(item.sets),
       targetReps: clampTargetReps(item.targetReps),
     })
   }

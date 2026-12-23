@@ -82,23 +82,6 @@ describe('routine strip', () => {
     expect(calls.filter((c) => c.path === '/api/v1/routines/5/start')).toEqual([{ method: 'POST', path: '/api/v1/routines/5/start', body: { workoutDate: todayIso() } }])
   })
 
-  it('says a workout has to be started online when there is no signal', async () => {
-    fakeServer({
-      'GET /api/v1/workouts': () => jsonResponse(200, emptyPage),
-      'GET /api/v1/routines': () => jsonResponse(200, [push]),
-      'POST /api/v1/routines/5/start': () => {
-        throw new TypeError('Failed to fetch')
-      },
-    })
-    const toast = vi.fn()
-    const user = renderWorkouts(toast)
-
-    await user.click(within(await screen.findByTestId('next-up')).getByRole('button', { name: t.startNow }))
-
-    await waitFor(() => expect(toast).toHaveBeenCalledWith({ message: t.startWorkoutOnline }))
-    expect(screen.queryByText(/opened workout/)).not.toBeInTheDocument()
-  })
-
   it('stays hidden without routines, and on servers that have no routines yet', async () => {
     fakeServer({ 'GET /api/v1/workouts': () => jsonResponse(200, emptyPage) })
     renderWorkouts()
@@ -130,7 +113,7 @@ describe('routine strip', () => {
     await user.click(screen.getByTestId('fab-new-workout'))
 
     const sheet = screen.getByRole('dialog', { name: t.newWorkout })
-    const buttons = within(sheet).getAllByRole('button')
+    const buttons = within(sheet).getAllByRole('button').filter((b) => b !== within(sheet).getByRole('button', { name: t.close }))
     expect(buttons[0]).toHaveTextContent('Bench 3×8 · Dips 3×10')
 
     fireEvent.change(within(sheet).getByLabelText(t.date), { target: { value: '2026-10-18' } })

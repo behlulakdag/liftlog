@@ -35,7 +35,7 @@ describe('cardio in the set sheet', () => {
   it('asks for time, distance and calories instead of weight and reps, and saves them', async () => {
     const { user, onSave } = renderEditor(blank)
     await user.click(await screen.findByRole('button', { name: t.cardio }))
-    await user.click(await screen.findByRole('button', { name: /Running/ }))
+    await user.click(await screen.findByRole('button', { name: 'Running' }))
 
     expect(screen.queryByLabelText(t.weightKg)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(t.reps)).not.toBeInTheDocument()

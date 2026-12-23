@@ -1,178 +1,185 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanItem, RoutineExercise, WorkoutSet } from '../api/types'
-import { formatKg } from './format'
-import { t } from './i18n'
 import {
-  buildWorkoutPlan,
+  buildCards,
   cascadeEdit,
-  clampRoutineSets,
+  clampSets,
   clampTargetReps,
-  defaultRowValues,
-  moveItem,
+  lastSetsText,
+  mergeDuplicates,
+  moveTo,
+  newRoutineExercise,
+  plannedSetsFor,
+  planFromSets,
+  routineFromCards,
   routineSummary,
   stepReps,
   stepWeight,
-  suggestionTag,
+  toPlanEntries,
   validateRoutine,
+  withRowCount,
 } from './routineLogic'
 
-const item = (exerciseId: number, patch: Partial<PlanItem> = {}): PlanItem => ({
-  exerciseId,
-  name: `Exercise ${exerciseId}`,
+const bench: PlanItem = {
+  exerciseId: 1,
+  name: 'Bench Press',
   bodyweight: false,
   plannedSets: 3,
-  loggedSets: 0,
   targetReps: 8,
-  suggestedWeightKg: 82.5,
-  lastWeightKg: 80,
-  lastReps: [8, 8, 8],
-  suggestion: 'INCREASE',
-  increaseKg: 2.5,
-  ...patch,
+  lastSets: [
+    { weightKg: 80, reps: 8 },
+    { weightKg: 80, reps: 7 },
+    { weightKg: 75, reps: 9 },
+  ],
+  lastDate: '2026-12-16',
+}
+const row: PlanItem = { ...bench, exerciseId: 2, name: 'Barbell Row', lastSets: [], lastDate: null }
+
+let nextId = 1
+const set = (exerciseId: number, weightKg: number, reps: number): WorkoutSet => ({
+  id: nextId++, exerciseId, exerciseName: `Exercise ${exerciseId}`, setOrder: nextId, reps, weightKg, rpe: null, newPersonalRecord: false, bodyweight: false,
+})
+const values = (rows: { weight: string; reps: string }[]) => rows.map((r) => `${r.weight}x${r.reps}`)
+
+describe('open rows', () => {
+  it('repeat the last workout set by set and never add anything', () => {
+    expect(values(buildCards([bench], [], {})[0].rows)).toEqual(['80x8', '80x7', '75x9'])
+  })
+
+  it('start empty the first time, with the planned reps if there are any', () => {
+    expect(values(buildCards([row], [], {})[0].rows)).toEqual(['x8', 'x8', 'x8'])
+    expect(values(buildCards([{ ...row, targetReps: null, bodyweight: true, plannedSets: 1 }], [], {})[0].rows)).toEqual(['0x'])
+  })
+
+  it('go away as sets are logged and keep their place', () => {
+    const [card] = buildCards([bench], [set(1, 80, 8)], {})
+    expect(card.rows.map((r) => r.setIndex)).toEqual([1, 2])
+    expect(values(card.rows)).toEqual(['80x7', '75x9'])
+  })
+
+  it('let an extra set repeat the one just done today, not an older one', () => {
+    const [card] = buildCards([{ ...bench, plannedSets: 4 }], [set(1, 85, 6), set(1, 85, 6), set(1, 85, 5)], {})
+    expect(values(card.rows)).toEqual(['85x5'])
+  })
+
+  it('let an extra set repeat what was typed in the row above it', () => {
+    const edits = { '1:2': { weight: '90', reps: '4' } }
+    expect(values(buildCards([{ ...bench, plannedSets: 4 }], [], edits)[0].rows)).toEqual(['80x8', '80x7', '90x4', '90x4'])
+  })
+
+  it('show more logged sets than planned without a limit', () => {
+    const sets = Array.from({ length: 12 }, () => set(1, 80, 8))
+    const [card] = buildCards([bench], sets, {})
+    expect(card.logged).toHaveLength(12)
+    expect(card.rows).toEqual([])
+    expect(withRowCount([card], 1, 1)[0].plannedSets).toBe(13)
+  })
+
+  it('list exercises that were never planned after the planned ones', () => {
+    expect(buildCards([bench], [set(9, 20, 10), set(1, 80, 8)], {}).map((c) => c.item.exerciseId)).toEqual([1, 9])
+  })
+
+  it('make one card of an exercise an old routine lists twice', () => {
+    const cards = buildCards([bench, { ...bench, plannedSets: 2 }], [], {})
+    expect(cards).toHaveLength(1)
+    expect(cards[0].rows).toHaveLength(5)
+  })
 })
 
-let nextSetId = 1
-const set = (exerciseId: number): WorkoutSet => ({
-  id: nextSetId++,
-  exerciseId,
-  exerciseName: `Exercise ${exerciseId}`,
-  setOrder: nextSetId,
-  reps: 8,
-  weightKg: 80,
-  rpe: null,
-  newPersonalRecord: false,
-  bodyweight: false,
-})
-
-const routineExercise = (exerciseId: number, name: string, sets = 3, targetReps = 8): RoutineExercise => ({
-  exerciseId,
-  name,
-  bodyweight: false,
-  sets,
-  targetReps,
-})
-
-describe('defaultRowValues', () => {
-  it('prefers the suggested weight, then last time, then empty', () => {
-    expect(defaultRowValues(item(1))).toEqual({ weight: '82.5', reps: '8' })
-    expect(defaultRowValues(item(1, { suggestedWeightKg: null }))).toEqual({ weight: '80', reps: '8' })
-    expect(defaultRowValues(item(1, { suggestedWeightKg: null, lastWeightKg: null }))).toEqual({ weight: '', reps: '8' })
-  })
-
-  it('starts bodyweight exercises at no added load and uses the suggested reps', () => {
-    const pullUps = item(2, { bodyweight: true, suggestedWeightKg: null, lastWeightKg: null, suggestedReps: 9 })
-    expect(defaultRowValues(pullUps)).toEqual({ weight: '0', reps: '9' })
-  })
-})
-
-describe('buildWorkoutPlan', () => {
-  it('shows only the sets that are not logged yet, keeping their position in the plan', () => {
-    const { exercises } = buildWorkoutPlan([item(1), item(2)], [set(1)], {})
-    expect(exercises[0].logged).toHaveLength(1)
-    expect(exercises[0].rows.map((r) => r.setIndex)).toEqual([1, 2])
-    expect(exercises[1].rows).toHaveLength(3)
-  })
-
-  it('has no rows left once every planned set is logged, and keeps extra sets on the card', () => {
-    const { exercises } = buildWorkoutPlan([item(1, { plannedSets: 2 })], [set(1), set(1), set(1)], {})
-    expect(exercises[0].rows).toEqual([])
-    expect(exercises[0].logged).toHaveLength(3)
-  })
-
-  it('lists exercises outside the routine as extras', () => {
-    const { extras } = buildWorkoutPlan([item(1)], [set(1), set(7)], {})
-    expect(extras.map((g) => g.exerciseId)).toEqual([7])
-  })
-
-  it('lets the first of two entries for the same exercise take its sets first', () => {
-    const { exercises } = buildWorkoutPlan([item(1, { plannedSets: 2 }), item(1, { plannedSets: 2 })], [set(1), set(1), set(1)], {})
-    expect(exercises[0].logged).toHaveLength(2)
-    expect(exercises[0].rows).toEqual([])
-    expect(exercises[1].logged).toHaveLength(1)
-    expect(exercises[1].rows.map((r) => r.key)).toEqual(['1:1'])
-  })
-
-  it('uses the user’s edits over the prefill', () => {
-    const { exercises } = buildWorkoutPlan([item(1)], [], { '0:1': { weight: '90', reps: '5' } })
-    expect(exercises[0].rows.map((r) => r.weight)).toEqual(['82.5', '90', '82.5'])
+describe('withRowCount', () => {
+  it('takes away open rows only, never logged sets', () => {
+    const cards = buildCards([bench], [set(1, 80, 8), set(1, 80, 8)], {})
+    const [once] = withRowCount(cards, 1, -1)
+    expect(once.plannedSets).toBe(2)
+    expect(withRowCount([{ ...cards[0], item: once, rows: [] }], 1, -1)[0].plannedSets).toBe(2)
   })
 })
 
 describe('cascadeEdit', () => {
   it('changes the edited row and the ones after it, not the ones before', () => {
-    const { exercises } = buildWorkoutPlan([item(1)], [], {})
-    const edits = cascadeEdit({}, exercises[0].rows, 1, { weight: '85' })
-    expect(edits).toEqual({ '0:1': { weight: '85', reps: '8' }, '0:2': { weight: '85', reps: '8' } })
+    const [card] = buildCards([bench], [], {})
+    const edits = cascadeEdit({}, card.rows, 1, { weight: '85' })
+    expect(values(buildCards([bench], [], edits)[0].rows)).toEqual(['80x8', '85x7', '85x9'])
   })
 })
 
-describe('steppers', () => {
-  it('steps the weight by 2.5 kg and never below 0', () => {
+describe('steps', () => {
+  it('step the weight by 2.5 kg, never below 0 and without floating point noise', () => {
     expect(stepWeight('80', 2.5)).toBe('82.5')
     expect(stepWeight('1', -2.5)).toBe('0')
-    expect(stepWeight('', 2.5)).toBe('2.5')
-    expect(stepWeight('', -2.5)).toBe('0')
-  })
-
-  it('rounds away floating point noise', () => {
     expect(stepWeight('0.1', 0.2)).toBe('0.3')
   })
-
-  it('keeps reps at 1 or more', () => {
-    expect(stepReps('8', 1)).toBe('9')
+  it('keep reps at 1 or more', () => {
     expect(stepReps('1', -1)).toBe('1')
     expect(stepReps('', 1)).toBe('1')
   })
 })
 
-describe('suggestionTag', () => {
-  it('names the increase in kilograms', () => {
-    expect(suggestionTag(item(1))).toEqual({ kind: 'increase', text: t.suggestIncreaseKg(formatKg(2.5)) })
+describe('a workout and its routine', () => {
+  it('makes a routine of the sets done and the usual reps, in the shown order', () => {
+    const cards = buildCards([row, bench], [set(1, 80, 8), set(1, 80, 6), set(1, 80, 6), set(1, 80, 6)], {})
+    expect(routineFromCards(cards)).toEqual([
+      { exerciseId: 2, sets: 3, targetReps: 8 },
+      { exerciseId: 1, sets: 4, targetReps: 6 },
+    ])
   })
 
-  it('suggests more reps, not weight, for bodyweight exercises', () => {
-    const tag = suggestionTag(item(1, { bodyweight: true, increaseKg: null, suggestedReps: 9 }))
-    expect(tag).toEqual({ kind: 'increase', text: t.suggestMoreReps(1) })
-    expect(suggestionTag(item(1, { bodyweight: true, increaseKg: 2.5, suggestedReps: 10 })).text).toBe(t.suggestMoreReps(2))
+  it('repeats a past workout as a plan', () => {
+    expect(planFromSets([set(1, 80, 8), set(2, 60, 10), set(1, 80, 8)])).toEqual([
+      { exerciseId: 1, sets: 2, targetReps: 8 },
+      { exerciseId: 2, sets: 1, targetReps: 10 },
+    ])
   })
 
-  it('reads same weight and first time', () => {
-    expect(suggestionTag(item(1, { suggestion: 'SAME', increaseKg: null })).text).toBe(t.suggestSame)
-    expect(suggestionTag(item(1, { suggestion: 'FIRST', increaseKg: null })).text).toBe(t.suggestFirst)
+  it('stores only order, set count and reps', () => {
+    expect(toPlanEntries([bench])).toEqual([{ exerciseId: 1, sets: 3, targetReps: 8 }])
+  })
+
+  it('opens an added exercise with as many sets as last time, else like the one above', () => {
+    expect(plannedSetsFor({ lastSets: [{ weightKg: 1, reps: 1 }] }, { plannedSets: 5 })).toBe(1)
+    expect(plannedSetsFor({ lastSets: [] }, { plannedSets: 5 })).toBe(5)
+    expect(plannedSetsFor({ lastSets: [] }, undefined)).toBe(3)
+  })
+
+  it('names the weight again only where it changed', () => {
+    expect(lastSetsText(bench)).toMatch(/^80 kg × 8 · 7 · 75 kg × 9$/)
   })
 })
 
-describe('routines', () => {
+describe('routine editor', () => {
+  const exercises: RoutineExercise[] = [1, 2, 3].map((exerciseId) => ({ exerciseId, name: `E${exerciseId}`, bodyweight: false, sets: 3, targetReps: 8 }))
+
   it('summarizes exercises as sets × reps', () => {
-    expect(routineSummary([routineExercise(1, 'Bench', 3, 8), routineExercise(2, 'Row', 3, 10)])).toBe('Bench 3×8 · Row 3×10')
+    expect(routineSummary(exercises.slice(0, 2))).toBe('E1 3×8 · E2 3×8')
   })
 
-  it('clamps sets to 1–10 and reps to 1–100', () => {
-    expect(clampRoutineSets(0)).toBe(1)
-    expect(clampRoutineSets(11)).toBe(10)
-    expect(clampTargetReps(0)).toBe(1)
+  it('moves an exercise to any place and ignores impossible moves', () => {
+    expect(moveTo(['a', 'b', 'c', 'd'], 3, 0)).toEqual(['d', 'a', 'b', 'c'])
+    expect(moveTo(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd'])
+    expect(moveTo(['a', 'b'], 0, 2)).toEqual(['a', 'b'])
+  })
+
+  it('gives a new exercise the scheme of the one before it', () => {
+    const picked = { id: 7, name: 'Dip', bodyweight: true }
+    expect(newRoutineExercise(picked, { ...exercises[0], sets: 5, targetReps: 5 })).toMatchObject({ exerciseId: 7, sets: 5, targetReps: 5 })
+    expect(newRoutineExercise(picked, undefined)).toMatchObject({ sets: 3, targetReps: 10 })
+  })
+
+  it('merges an exercise an old routine lists twice', () => {
+    expect(mergeDuplicates([exercises[0], exercises[1], exercises[0]]).map((e) => [e.exerciseId, e.sets])).toEqual([[1, 6], [2, 3]])
+  })
+
+  it('allows more than 10 sets and more than 20 exercises', () => {
+    expect(clampSets(15)).toBe(15)
+    expect(clampSets(0)).toBe(1)
     expect(clampTargetReps(101)).toBe(100)
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...exercises[0], exerciseId: i + 1 }))
+    expect(validateRoutine('Big', many).input?.exercises).toHaveLength(30)
   })
 
-  it('moves an exercise up or down and ignores moves past either end', () => {
-    expect(moveItem(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])
-    expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b'])
-    expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b'])
-  })
-
-  it('requires a 1–60 character name and 1–20 exercises', () => {
+  it('requires a name and an exercise, and trims the name', () => {
     expect([...validateRoutine('  ', []).errors].sort()).toEqual(['exercises', 'name'])
-    expect(validateRoutine('x'.repeat(61), [routineExercise(1, 'Bench')]).errors).toEqual(new Set(['name']))
-    const many = Array.from({ length: 21 }, (_, i) => routineExercise(i, 'E'))
-    expect(validateRoutine('Push', many).errors).toEqual(new Set(['exercises']))
-  })
-
-  it('rejects the same exercise twice, like the server', () => {
-    expect(validateRoutine('Push', [routineExercise(1, 'Bench'), routineExercise(1, 'Bench')]).errors).toEqual(new Set(['duplicate']))
-  })
-
-  it('builds the request body with a trimmed name', () => {
-    const { input } = validateRoutine(' Push ', [routineExercise(4, 'Bench', 4, 6)])
-    expect(input).toEqual({ name: 'Push', exercises: [{ exerciseId: 4, sets: 4, targetReps: 6 }] })
+    expect(validateRoutine('x'.repeat(61), exercises).errors.has('name')).toBe(true)
+    expect(validateRoutine(' Push ', exercises).input?.name).toBe('Push')
   })
 })

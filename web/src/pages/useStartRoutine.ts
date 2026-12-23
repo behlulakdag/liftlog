@@ -5,10 +5,10 @@ import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
 import type { Routine } from '../api/types'
 import { useToast } from '../components/contexts'
-import { startWorkoutErrorMessage } from '../lib/format'
+import { errorMessage } from '../lib/format'
 import { todayIso } from '../lib/nutrition'
 
-/** One tap on a routine: the server creates the linked workout, then its page opens in workout mode. */
+/** One tap on a routine: this creates the linked workout, then its page opens in workout mode. */
 export function useStartRoutine(onStarted?: () => void) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -22,14 +22,13 @@ export function useStartRoutine(onStarted?: () => void) {
     busy.current = true
     setStartingId(routine.id)
     try {
-      // The phone's own date: the server's "today" is UTC, which is still yesterday in Turkey until 03:00
       const workout = await api.startRoutine(routine.id, workoutDate ?? todayIso())
       queryClient.setQueryData(queryKeys.workout(workout.id), workout)
       await queryClient.invalidateQueries({ queryKey: queryKeys.workouts })
       onStarted?.()
       navigate(`/workouts/${workout.id}`, { viewTransition: true })
     } catch (error) {
-      toast({ message: startWorkoutErrorMessage(error) })
+      toast({ message: errorMessage(error) })
       busy.current = false
       setStartingId(null)
     }

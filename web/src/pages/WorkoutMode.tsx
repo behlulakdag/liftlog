@@ -1,47 +1,56 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { PlanItem, SetInput, WorkoutSet } from '../api/types'
+import { DragHandle } from '../components/DragHandle'
+import { Menu } from '../components/Menu'
 import { Stepper } from '../components/Stepper'
+import { useSortable } from '../components/useSortable'
 import { formatKg, formatLoad } from '../lib/format'
 import { t } from '../lib/i18n'
-import { buildWorkoutPlan, cascadeEdit, stepReps, stepWeight, suggestionTag, WEIGHT_STEP_KG, type PlannedExercise, type PlannedRow, type RowValues } from '../lib/routineLogic'
+import { buildCards, cascadeEdit, lastSetsText, moveTo, stepReps, stepWeight, WEIGHT_STEP_KG, withRowCount, type PlannedRow, type RowValues, type WorkoutCard } from '../lib/routineLogic'
 import { sanitizeDecimal, validateSet } from '../lib/validation'
-import type { ExerciseGroup } from '../lib/workoutLogic'
 
 interface WorkoutModeProps {
   plan: PlanItem[]
-  /** The workout's visible sets; planned rows are the routine minus these */
+  /** The workout's visible sets; open rows are the plan minus these */
   sets: WorkoutSet[]
   muscleOf: (exerciseId: number) => string | null
-  /** Draws one logged set exactly like the normal detail list (tap to edit, swipe to delete) */
+  /** Draws one logged set (tap to edit, swipe to delete) */
   renderSet: (set: WorkoutSet, index: number, exerciseName: string) => ReactNode
-  /** Draws an exercise that is not part of the routine */
-  renderExtra: (group: ExerciseGroup, index: number) => ReactNode
   /** Cardio moves have no weight × reps rows: their card opens the set sheet for a time instead */
-  isCardio?: (exerciseId: number) => boolean
-  onLogCardio?: (exerciseId: number) => void
-  /** Posts one set; resolves once the workout and plan were refetched so the row can disappear */
+  isCardio: (exerciseId: number) => boolean
+  onLogCardio: (exerciseId: number) => void
+  /** Saves one set; resolves once the workout was refetched so the row can disappear */
   onLog: (input: SetInput) => Promise<void>
+  /** Another order or another number of sets; affects this workout only, never the routine */
+  onPlanChange: (items: PlanItem[]) => void
+  onAddBelow: (exerciseId: number) => void
+  onRemove: (card: WorkoutCard) => void
 }
 
-/** Workout mode: one card per routine exercise with its logged sets, then its remaining planned rows. */
-export function WorkoutMode({ plan, sets, muscleOf, renderSet, renderExtra, onLog, isCardio, onLogCardio }: WorkoutModeProps) {
+/** The workout as one card per exercise: its logged sets, then the open rows, ready to be ticked off. */
+export function WorkoutMode({ plan, sets, muscleOf, renderSet, isCardio, onLogCardio, onLog, onPlanChange, onAddBelow, onRemove }: WorkoutModeProps) {
   const [edits, setEdits] = useState<Record<string, RowValues>>({})
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [invalidKey, setInvalidKey] = useState<string | null>(null)
   const [pending, setPending] = useState<Set<string>>(new Set())
-  // State updates land after the next render; the ref stops a fast double tap from posting the set twice
+  // State updates land after the next render; the ref stops a fast double tap from saving the set twice
   const pendingRef = useRef(new Set<string>())
 
-  const { exercises, extras } = buildWorkoutPlan(plan, sets, edits)
+  const cards = buildCards(plan, sets, edits)
+  const items = cards.map((card) => card.item)
+  const sortable = useSortable(
+    items.map((item) => item.exerciseId),
+    (from, to) => onPlanChange(moveTo(items, from, to)),
+  )
 
-  const edit = (exercise: PlannedExercise, row: PlannedRow, patch: Partial<RowValues>) => {
-    setEdits((current) => cascadeEdit(current, exercise.rows, row.setIndex, patch))
+  const edit = (card: WorkoutCard, row: PlannedRow, patch: Partial<RowValues>) => {
+    setEdits((current) => cascadeEdit(current, card.rows, row.setIndex, patch))
     if (row.key === invalidKey) setInvalidKey(null)
   }
 
-  const tick = async (exercise: PlannedExercise, row: PlannedRow) => {
+  const tick = async (card: WorkoutCard, row: PlannedRow) => {
     if (pendingRef.current.has(row.key)) return
-    const { input } = validateSet({ exerciseId: exercise.item.exerciseId, weight: row.weight, reps: row.reps, rpe: '' })
+    const { input } = validateSet({ exerciseId: card.item.exerciseId, weight: row.weight, reps: row.reps, rpe: '' })
     if (!input) {
       // Nothing sensible to log yet (a first-time lift has no weight): open the steppers instead
       setOpenKey(row.key)
@@ -60,73 +69,80 @@ export function WorkoutMode({ plan, sets, muscleOf, renderSet, renderExtra, onLo
   }
 
   return (
-    <div className="set-groups">
-      {exercises.map((exercise, index) => (
-        <PlannedExerciseCard
-          key={`${exercise.item.exerciseId}-${index}`}
-          exercise={exercise}
-          muscle={muscleOf(exercise.item.exerciseId)}
-          index={index}
-          cardio={isCardio?.(exercise.item.exerciseId) ?? false}
-        >
-          {exercise.logged.map((set, i) => renderSet(set, i, exercise.item.name))}
-          {isCardio?.(exercise.item.exerciseId) ? (
-            // One run is the whole planned cardio, however many "sets" the routine lists
-            exercise.rows.length > 0 && exercise.logged.length === 0 && (
-              <button type="button" className="btn btn-tonal btn-block cardio-log-btn" onClick={() => onLogCardio?.(exercise.item.exerciseId)}>
-                + {t.logCardio}
-              </button>
-            )
-          ) : (
-            exercise.rows.map((row) => (
-            <PlannedSetRow
-              key={row.key}
-              row={row}
-              bodyweight={exercise.item.bodyweight}
-              open={openKey === row.key}
-              invalid={invalidKey === row.key}
-              pending={pending.has(row.key)}
-              onToggle={() => setOpenKey((key) => (key === row.key ? null : row.key))}
-              onChange={(patch) => edit(exercise, row, patch)}
-              onTick={() => tick(exercise, row)}
-            />
-            ))
-          )}
-        </PlannedExerciseCard>
-      ))}
-      {extras.map((group, i) => renderExtra(group, exercises.length + i))}
+    <div className={sortable.dragging === null ? 'set-groups' : 'set-groups sorting'}>
+      {cards.map((card) => {
+        const { item, logged, rows } = card
+        const cardio = isCardio(item.exerciseId)
+        const muscle = muscleOf(item.exerciseId)
+        // One run is a whole cardio exercise, however many "sets" the plan lists
+        const done = cardio ? logged.length > 0 : rows.length === 0
+        const lifted = sortable.dragging === item.exerciseId
+        return (
+          <section
+            key={item.exerciseId}
+            {...sortable.itemProps(item.exerciseId)}
+            className={['exercise-group plan-card', done && 'done', lifted && 'lifted'].filter(Boolean).join(' ')}
+            data-muscle={muscle ?? undefined}
+            data-testid={`plan-card-${item.exerciseId}`}
+          >
+            <div className="exercise-rail" aria-hidden />
+            <div className="plan-card-head">
+              <DragHandle name={item.name} {...sortable.handleProps(item.exerciseId)} />
+              <h3 className="plan-card-title">
+                {item.name}
+                {muscle && <span className="muscle-tag">{t.muscleGroups[muscle] ?? muscle}</span>}
+              </h3>
+              <Menu
+                small
+                label={t.exerciseMenu(item.name)}
+                items={[
+                  { label: t.addExerciseBelow, onSelect: () => onAddBelow(item.exerciseId) },
+                  { label: t.removeFromWorkout, danger: true, onSelect: () => onRemove(card) },
+                ]}
+              />
+            </div>
+            <div className="exercise-group-body">
+              <div className="plan-meta">
+                <span className={done ? 'plan-progress done' : 'plan-progress'}>{done ? `✓ ${t.exerciseDone}` : cardio ? t.cardio : t.setsLeft(rows.length)}</span>
+                {!cardio && item.lastSets.length > 0 && <span className="muted num">{t.lastTime(lastSetsText(item))}</span>}
+              </div>
+              {logged.map((set, i) => renderSet(set, i, item.name))}
+              {cardio ? (
+                <button type="button" className="btn btn-tonal btn-block cardio-log-btn" onClick={() => onLogCardio(item.exerciseId)}>
+                  + {t.logCardio}
+                </button>
+              ) : (
+                <>
+                  {rows.map((row) => (
+                    <PlannedSetRow
+                      key={row.key}
+                      row={row}
+                      bodyweight={item.bodyweight}
+                      open={openKey === row.key}
+                      invalid={invalidKey === row.key}
+                      pending={pending.has(row.key)}
+                      onToggle={() => setOpenKey((key) => (key === row.key ? null : row.key))}
+                      onChange={(patch) => edit(card, row, patch)}
+                      onTick={() => tick(card, row)}
+                    />
+                  ))}
+                  <div className="set-count-actions">
+                    {rows.length > 0 && (
+                      <button type="button" className="set-count-btn" onClick={() => onPlanChange(withRowCount(cards, item.exerciseId, -1))} aria-label={`${t.fewerSets}: ${item.name}`}>
+                        − {t.setWord}
+                      </button>
+                    )}
+                    <button type="button" className="set-count-btn add" onClick={() => onPlanChange(withRowCount(cards, item.exerciseId, 1))} aria-label={`${t.moreSets}: ${item.name}`}>
+                      + {t.setWord}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )
+      })}
     </div>
-  )
-}
-
-function PlannedExerciseCard({ exercise, muscle, index, cardio, children }: { exercise: PlannedExercise; muscle: string | null; index: number; cardio: boolean; children: ReactNode }) {
-  const { item, rows } = exercise
-  const tag = suggestionTag(item)
-  // Weight progression and "last time 0 kg × 1" mean nothing for a run: a cardio card is done once it is logged
-  const done = cardio ? exercise.logged.length > 0 : rows.length === 0
-  return (
-    <section
-      className={done ? 'exercise-group plan-card done' : 'exercise-group plan-card'}
-      data-muscle={muscle ?? undefined}
-      data-testid={`plan-card-${item.exerciseId}`}
-      style={{ animationDelay: `${index * 40}ms` }}
-    >
-      <div className="exercise-rail" aria-hidden />
-      <div className="exercise-group-body">
-        {!done && !cardio && <span className={`suggestion-tag ${tag.kind}`}>{tag.text}</span>}
-        <h3 className="exercise-group-title">
-          {item.name}
-          {muscle && <span className="muscle-tag">{t.muscleGroups[muscle] ?? muscle}</span>}
-        </h3>
-        <div className="plan-meta">
-          <span className={done ? 'plan-progress done' : 'plan-progress'}>{done ? `✓ ${t.exerciseDone}` : cardio ? t.cardio : t.setsLeft(rows.length)}</span>
-          {!cardio && item.lastWeightKg != null && item.lastReps.length > 0 && (
-            <span className="muted num">{t.lastTime(`${formatLoad(item.lastWeightKg, item.bodyweight)} × ${item.lastReps.join(' · ')}`)}</span>
-          )}
-        </div>
-        {children}
-      </div>
-    </section>
   )
 }
 

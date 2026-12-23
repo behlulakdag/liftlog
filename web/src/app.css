@@ -888,8 +888,6 @@
 }
 
 .exercise-list {
-  max-height: 50dvh;
-  overflow-y: auto;
   margin-top: 8px;
 }
 
@@ -4526,33 +4524,6 @@ a.scoreboard-name {
   opacity: 0.85;
 }
 
-.suggestion-tag {
-  padding: 3px 9px;
-  border-radius: var(--radius-s);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  align-self: flex-start;
-}
-
-.suggestion-tag.increase {
-  background: var(--primary);
-  color: var(--on-primary);
-  box-shadow: none;
-}
-
-.suggestion-tag.same {
-  border: 1px solid var(--outline);
-  background: var(--surface-highest);
-  color: var(--text);
-}
-
-.suggestion-tag.first {
-  border: 1px solid var(--tertiary);
-  background: var(--surface);
-  color: var(--tertiary);
-}
-
 .plan-meta {
   display: flex;
   flex-wrap: wrap;
@@ -4752,21 +4723,6 @@ a.scoreboard-name {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.routine-exercise-index {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 28px;
-  border-radius: var(--radius-s);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  box-shadow: none;
-  align-self: flex-start;
 }
 
 .routine-exercise-name {
@@ -6238,32 +6194,6 @@ body:has(.rest-timer) .finish-btn {
   background: transparent;
 }
 
-.pending-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px 2px 5px;
-  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
-  border-radius: 999px;
-  background: var(--primary-container);
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.new-workout-offline {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-m);
-  background: var(--surface-high);
-  font-size: 14px;
-}
-
 .new-workout-offline svg {
   flex: none;
   color: var(--primary);
@@ -7662,4 +7592,317 @@ body:has(.rest-timer) .finish-btn {
 .cardio-card .stat-tile strong {
   font-size: 18px;
   white-space: normal;
+}
+
+/* ---------- Sheets that stay usable above the keyboard ---------- */
+.sheet-head {
+  position: sticky;
+  top: -8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -20px 10px;
+  padding: 2px 12px 8px 20px;
+  background: var(--surface-low);
+}
+
+.sheet-head .sheet-title {
+  margin: 0;
+}
+
+.sheet-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 7px solid var(--surface-low);
+  border-radius: 50%;
+  background: var(--surface-highest);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The save button never scrolls away: it sits on the sheet's lower edge, right above the keyboard */
+.sheet-actions {
+  position: sticky;
+  bottom: calc(-20px - var(--safe-bottom));
+  z-index: 5;
+  align-items: center;
+  margin: 0 -20px calc(-20px - var(--safe-bottom));
+  padding: 10px 20px calc(16px + var(--safe-bottom));
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-low);
+}
+
+.keyboard-open .sheet {
+  max-height: 100%;
+}
+
+/* The home bar is under the keyboard now, so its space goes to the form */
+.keyboard-open .sheet-actions {
+  bottom: calc(-20px - var(--safe-bottom));
+  padding-bottom: 10px;
+}
+
+/* ---------- Exercise picker ---------- */
+/* Full height, so the sheet does not jump while the results get fewer */
+.sheet:has(.picker-search) {
+  height: 92dvh;
+}
+
+.keyboard-open .sheet:has(.picker-search) {
+  height: 100%;
+}
+
+.exercise-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.exercise-row .exercise-item {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  min-height: 48px;
+  border-bottom: none;
+}
+
+.exercise-row .exercise-item:disabled {
+  color: var(--text-muted);
+}
+
+.exercise-row.selected {
+  border-radius: var(--radius-m);
+  background: var(--primary-container);
+}
+
+.exercise-item-name {
+  min-width: 0;
+}
+
+.exercise-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.exercise-added {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.favorite-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  color: var(--outline);
+}
+
+.favorite-btn.on {
+  color: #e2b04a;
+}
+
+/* ---------- Drag to reorder ---------- */
+.drag-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 44px;
+  color: var(--text-muted);
+  cursor: grab;
+  /* The handle is the only place where a finger drags instead of scrolling */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sorting .lifted {
+  border-radius: var(--radius-m);
+  background: var(--surface-highest);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 35%);
+}
+
+/* Only names while dragging, so the whole workout fits on the screen */
+.sorting .exercise-group-body,
+.sorting .routine-exercise-scheme {
+  display: none;
+}
+
+.sorting .exercise-group {
+  margin-bottom: 8px;
+  animation: none;
+}
+
+/* ---------- Workout cards ---------- */
+.plan-card-head {
+  display: flex;
+  align-items: center;
+  margin-left: -8px;
+}
+
+.plan-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.set-count-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.set-count-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.set-count-btn.add {
+  border: 1px dashed var(--outline);
+  color: var(--primary);
+}
+
+.menu-anchor {
+  position: relative;
+}
+
+.menu-anchor.open {
+  z-index: 26;
+}
+
+.menu-outside {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+}
+
+.icon-btn.small {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ---------- Backup status on Profile ---------- */
+.backup-status {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.backup-status-tile {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -24px;
+  border: 3px solid var(--bg);
+  border-radius: var(--radius-m);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.backup-status-tile.failed {
+  background: var(--surface-highest);
+  color: var(--text-muted);
+}
+
+.backup-status-text h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.backup-status-text p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.backup-status .btn {
+  grid-column: 1 / -1;
+}
+
+.sync-status-retry {
+  align-self: flex-start;
+  padding: 4px 0;
+}
+
+/* ---------- Way into the group comparison ---------- */
+.friends-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0 8px;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.friends-card-people {
+  display: flex;
+  flex: none;
+}
+
+.friends-card-people > * {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface-highest);
+  color: var(--text-muted);
+}
+
+.friends-card-people > :last-child {
+  margin-left: -14px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.friends-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.friends-card-text small {
+  color: var(--text-muted);
+  font-size: 13px;
 }

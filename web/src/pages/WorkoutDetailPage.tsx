@@ -1,10 +1,9 @@
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { AppError } from '../api/client'
 import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
-import type { Exercise, Page, SetInput, WorkoutDetail, WorkoutSet, WorkoutSummary } from '../api/types'
+import type { Exercise, Page, PlanItem, SetInput, WorkoutDetail, WorkoutSet, WorkoutSummary } from '../api/types'
 import { Confetti } from '../components/Confetti'
 import { CountUp } from '../components/CountUp'
 import { useRestTimer } from '../components/contexts'
@@ -13,29 +12,27 @@ import { DetailSkeleton, SetListSkeleton } from '../components/Skeletons'
 import { ErrorState, MessageState } from '../components/StateViews'
 import { SwipeToDelete } from '../components/SwipeToDelete'
 import { useConfirm, useToast } from '../components/contexts'
-import { useFlushOutbox, useOutbox } from '../components/useOutbox'
+import { Menu } from '../components/Menu'
 import { unlockAudio, vibrate } from '../lib/feedback'
 import { errorMessage, formatKg, formatLoad, formatLongDate } from '../lib/format'
 import { t } from '../lib/i18n'
 import { muscleStatsOfSets } from '../lib/muscles'
 import { RecapMuscles } from '../components/MuscleMapCard'
-import { ROUTINE_NAME_MAX } from '../lib/routineLogic'
-import { hasWaitingFor, maxSetOrder, outbox, overlaySets } from '../lib/outbox'
-import { effectiveLoad, groupByExercise, visibleVolume, weightAfterPick, type ExerciseGroup } from '../lib/workoutLogic'
+import { buildCards, plannedSetsFor, ROUTINE_NAME_MAX, routineFromCards, toPlanEntries, type WorkoutCard } from '../lib/routineLogic'
+import { visibleVolume, weightAfterPick } from '../lib/workoutLogic'
+import { ExercisePicker } from './ExercisePicker'
 import { SetEditorSheet, type SetEditorProps } from './SetEditorSheet'
 import { WorkoutMode } from './WorkoutMode'
 import { WorkoutRecapSheet } from './WorkoutRecapSheet'
-import { CheckIcon, CloudUploadIcon, DumbbellIcon } from '../components/Icons'
+import { CheckIcon, DumbbellIcon } from '../components/Icons'
 import { goBackOrHome } from '../lib/navigation'
 import { formatDuration, formatKm, formatPace, isCardioExercise, isCardioSet } from '../lib/cardio'
 
 /** `exercise`: adding starts on it, as if it had been picked (from the muscle map's suggestions) */
 type Editor = { mode: 'add'; exercise?: Exercise } | { mode: 'edit'; set: WorkoutSet }
 
-/** A new set either reached the server or is waiting on the phone under a negative local id. */
-type AddResult = { saved: WorkoutSet } | { queuedId: number }
-
-const isNetworkError = (error: unknown) => error instanceof AppError && error.kind === 'network'
+/** Where picked exercises go: under one of the cards, or at the end */
+type Adding = { below: number | null }
 
 export function WorkoutDetailPage() {
   const id = Number(useParams().id)
@@ -48,7 +45,7 @@ export function WorkoutDetailPage() {
   const [editor, setEditor] = useState<Editor | null>(null)
   const [saving, setSaving] = useState(false)
   const [editingWorkout, setEditingWorkout] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [adding, setAdding] = useState<Adding | null>(null)
   const [savingRoutine, setSavingRoutine] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
   const [finishing, setFinishing] = useState(false)
@@ -62,11 +59,11 @@ export function WorkoutDetailPage() {
   // Sets do not carry the muscle group; the exercise catalog (shared with the picker) does
   const exercises = useQuery({ queryKey: queryKeys.exercises, queryFn: api.exercises, staleTime: 5 * 60_000 })
   const muscleOf = (exerciseId: number) => exercises.data?.find((e) => e.id === exerciseId)?.muscleGroup ?? null
-  // Workout mode: only a workout started from a routine has a plan (older servers never send routineId)
   const routineId = query.data?.routineId ?? null
-  const plan = useQuery({ queryKey: queryKeys.workoutPlan(id), queryFn: () => api.workoutPlan(id), enabled: routineId != null })
-  const queue = useOutbox()
-  const flushOutbox = useFlushOutbox()
+  const plan = useQuery({ queryKey: queryKeys.workoutPlan(id), queryFn: () => api.workoutPlan(id) })
+  const routines = useQuery({ queryKey: queryKeys.routines, queryFn: api.routines, enabled: routineId !== null })
+  // Gone when the routine was deleted since
+  const routine = routines.data?.find((r) => r.id === routineId)
 
   const refreshAll = async () => {
     await Promise.all([
@@ -77,52 +74,56 @@ export function WorkoutDetailPage() {
     ])
   }
 
-  /** Name and bodyweight flag for a waiting row; the request body only carries the exercise id. */
-  const describeExercise = (exerciseId: number) => {
-    const known =
-      exercises.data?.find((e) => e.id === exerciseId) ??
-      plan.data?.find((p) => p.exerciseId === exerciseId) ??
-      query.data?.sets.find((s) => s.exerciseId === exerciseId)
-    return { exerciseName: known && 'exerciseName' in known ? known.exerciseName : (known?.name ?? ''), bodyweight: known?.bodyweight ?? false }
-  }
-
-  /**
-   * Posts a set, or keeps it on the phone when there is no connection. While sets of this workout
-   * are already waiting, a new one joins the queue instead of overtaking them (set order matters).
-   */
-  const addOrQueue = async (input: SetInput): Promise<AddResult> => {
-    const display = describeExercise(input.exerciseId)
-    if (hasWaitingFor(outbox.items(), id)) {
-      const queuedId = outbox.addCreate(id, input, display)
-      void flushOutbox()
-      return { queuedId }
-    }
-    // Where the server would put it, in case the request arrived but its answer was lost
-    const expectedSetOrder = maxSetOrder(queryClient.getQueryData<WorkoutDetail>(queryKeys.workout(id))?.sets ?? []) + 1
+  /** Order and set counts belong to this workout alone; shown at once, then saved. */
+  const changePlan = async (items: PlanItem[]) => {
+    const key = queryKeys.workoutPlan(id)
+    await queryClient.cancelQueries({ queryKey: key })
+    queryClient.setQueryData(key, items)
     try {
-      return { saved: await api.addSet(id, input) }
+      queryClient.setQueryData(key, await api.savePlan(id, toPlanEntries(items)))
     } catch (error) {
-      if (!isNetworkError(error)) throw error
-      // With the phone offline the request never left; otherwise it may have arrived, so the
-      // flush checks the server before sending it again
-      return { queuedId: outbox.addCreate(id, input, display, navigator.onLine ? { expectedSetOrder } : undefined) }
+      toast({ message: errorMessage(error) })
+      await queryClient.invalidateQueries({ queryKey: key })
     }
   }
 
-  /** Edits and deletes follow the same rule: a waiting set, or a workout with waiting changes, goes through the queue. */
-  const changeOrQueue = async (setId: number, input: SetInput | null) => {
-    const enqueue = () =>
-      input ? outbox.addUpdate(id, setId, input, describeExercise(input.exerciseId)) : outbox.addDelete(id, setId)
-    if (setId < 0 || hasWaitingFor(outbox.items(), id)) {
-      enqueue()
-      void flushOutbox()
-      return
-    }
+  const addExercises = async (picked: Exercise[]) => {
+    const below = adding?.below ?? null
+    setAdding(null)
+    const items = cards.map((card) => card.item)
+    const at = below === null ? items.length : items.findIndex((item) => item.exerciseId === below) + 1
+    const added = picked.map(({ id: exerciseId, name, bodyweight }): PlanItem => ({ exerciseId, name, bodyweight, plannedSets: 1, targetReps: null, lastSets: [], lastDate: null }))
+    const next = [...items.slice(0, at), ...added, ...items.slice(at)]
     try {
-      await (input ? api.updateSet(setId, input) : api.deleteSet(setId))
+      // The first save brings back what was done last time, which decides how many sets to open
+      const known = await api.savePlan(id, toPlanEntries(next))
+      const isNew = new Set(picked.map((exercise) => exercise.id))
+      await changePlan(known.map((item, i) => (isNew.has(item.exerciseId) ? { ...item, plannedSets: plannedSetsFor(item, items[Math.min(i, at) - 1]) } : item)))
     } catch (error) {
-      if (!isNetworkError(error)) throw error
-      enqueue()
+      toast({ message: errorMessage(error) })
+    }
+  }
+
+  const removeExercise = async (card: WorkoutCard) => {
+    const { item, logged } = card
+    if (logged.length > 0 && !(await confirm({ title: t.removeFromWorkoutTitle, item: item.name, message: t.removeWithSets(logged.length), confirmLabel: t.remove }))) return
+    try {
+      for (const set of logged) await api.deleteSet(set.id)
+      await changePlan(cards.map((c) => c.item).filter((i) => i.exerciseId !== item.exerciseId))
+      if (logged.length > 0) await refreshAll()
+    } catch (error) {
+      toast({ message: errorMessage(error) })
+    }
+  }
+
+  const updateRoutine = async () => {
+    if (!routine || !(await confirm({ title: t.updateRoutineTitle, item: routine.name, message: t.updateRoutineBody, confirmLabel: t.update }))) return
+    try {
+      await api.updateRoutine(routine.id, { name: routine.name, exercises: routineFromCards(cards) })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.routines })
+      toast({ message: t.routineSaved(routine.name) })
+    } catch (error) {
+      toast({ message: errorMessage(error) })
     }
   }
 
@@ -130,40 +131,30 @@ export function WorkoutDetailPage() {
     if (!editor) return
     unlockAudio() // inside a tap, so iOS allows the rest timer's beep later
     setSaving(true)
-    let reachedServer = true
     try {
       if (editor.mode === 'add') {
         // One request per set, in order, so set numbers and the PR check match adding them by hand.
         // If one fails, the sets already saved stay and the list is refreshed in `finally`.
-        const results: AddResult[] = []
-        for (let i = 0; i < count; i++) results.push(await addOrQueue(input))
-        reachedServer = afterSetsAdded(results, input.durationSec != null)
+        const saved: WorkoutSet[] = []
+        for (let i = 0; i < count; i++) saved.push(await api.addSet(id, input))
+        afterSetsAdded(saved, input.durationSec != null)
       } else {
-        await changeOrQueue(editor.set.id, input)
+        await api.updateSet(editor.set.id, input)
       }
       setEditor(null)
     } catch (error) {
       toast({ message: errorMessage(error) })
     } finally {
-      // Offline a refetch would only fail (after retries); the overlay already shows the change
-      if (reachedServer) await refreshAll()
+      await refreshAll()
       setSaving(false)
     }
   }
 
-  /**
-   * Highlights the newest set, starts the rest timer (not after cardio) and celebrates any personal record.
-   * Returns false when every set is waiting on the phone, so there is nothing to refetch.
-   */
-  const afterSetsAdded = (results: AddResult[], cardio: boolean): boolean => {
-    const saved = results.flatMap((r) => ('saved' in r ? [r.saved] : []))
-    const last = results.at(-1)!
-    setNewSetId('saved' in last ? last.saved.id : last.queuedId)
+  /** Highlights the newest set, starts the rest timer (not after cardio) and celebrates any personal record. */
+  const afterSetsAdded = (saved: WorkoutSet[], cardio: boolean) => {
+    setNewSetId(saved.at(-1)!.id)
     // A run or a ride needs no rest countdown before the next exercise
     if (!cardio) restTimer.start()
-    const queued = results.length - saved.length
-    // Explained once, when the queue starts; after that the banner keeps the count
-    if (queued > 0 && outbox.items().length === queued) toast({ message: t.setSavedOffline, durationMs: 4500 })
     const records = saved.filter((s) => s.newPersonalRecord)
     if (records.length > 0) {
       setRecordSetIds((ids) => new Set([...ids, ...records.map((s) => s.id)]))
@@ -174,23 +165,21 @@ export function WorkoutDetailPage() {
     } else {
       vibrate(20)
     }
-    return saved.length > 0
   }
 
-  /** Workout mode's ✓: the planned row is logged exactly as shown, in one request (or queued offline). */
+  /** The ✓ of an open row: logged exactly as shown. */
   const logPlannedSet = async (input: SetInput) => {
     unlockAudio()
-    let reachedServer = true
     try {
-      reachedServer = afterSetsAdded([await addOrQueue(input)], input.durationSec != null)
+      afterSetsAdded([await api.addSet(id, input)], input.durationSec != null)
     } catch (error) {
       toast({ message: errorMessage(error) })
     } finally {
-      if (reachedServer) await refreshAll()
+      await refreshAll()
     }
   }
 
-  /** Hides the set at once and only deletes it on the server if the undo window passes. */
+  /** Hides the set at once and only deletes it for good if the undo window passes. */
   const deleteSet = (set: WorkoutSet) => {
     setEditor(null)
     setPendingDelete((s) => new Set(s).add(set.id))
@@ -206,7 +195,8 @@ export function WorkoutDetailPage() {
       durationMs: 5000,
       onAction: restore,
       onTimeout: () =>
-        changeOrQueue(set.id, null)
+        api
+          .deleteSet(set.id)
           .then(refreshAll)
           .catch((error) => toast({ message: errorMessage(error) }))
           .finally(restore),
@@ -218,7 +208,6 @@ export function WorkoutDetailPage() {
     confirm({ item: label, message: `${formatLoad(set.weightKg, set.bodyweight)} × ${set.reps}` })
 
   const deleteWorkout = async () => {
-    setMenuOpen(false)
     const name = query.data?.notes ?? t.untitledWorkout
     if (!(await confirm({ item: name, message: t.deleteWorkoutConsequence }))) return
     try {
@@ -240,18 +229,11 @@ export function WorkoutDetailPage() {
   const workout = query.data
   // The list already knows date, name and totals, so the hero card can render (and be morphed into) at once
   const preview = query.isPending ? cachedSummary(queryClient.getQueryData(queryKeys.workouts), id) : undefined
-  // The server's sets with the changes still waiting on this phone drawn on top
-  const overlaid = overlaySets(workout?.sets ?? [], queue, id)
-  const visibleSets = overlaid.sets.filter((s) => !pendingDelete.has(s.id))
-  const bodyWeightKg = profile.data?.bodyWeightKg ?? null
-  const volume = workout
-    ? visibleVolume(workout, new Set([...pendingDelete, ...overlaid.replacedServerIds]), bodyWeightKg) +
-      visibleSets.filter((s) => overlaid.pendingIds.has(s.id)).reduce((sum, s) => sum + s.reps * effectiveLoad(s, bodyWeightKg), 0)
-    : 0
+  const visibleSets = (workout?.sets ?? []).filter((s) => !pendingDelete.has(s.id))
+  const cards = buildCards(plan.data ?? [], visibleSets, {})
+  const volume = workout ? visibleVolume(workout, pendingDelete, profile.data?.bodyWeightKg ?? null) : 0
 
-  const renderSet = (set: WorkoutSet, i: number, exerciseName: string) => {
-    const waiting = overlaid.pendingIds.has(set.id)
-    return (
+  const renderSet = (set: WorkoutSet, i: number, exerciseName: string) => (
       <SwipeToDelete
         key={set.id}
         label={`${exerciseName} #${i + 1}`}
@@ -259,9 +241,9 @@ export function WorkoutDetailPage() {
         onDelete={() => deleteSet(set)}
       >
         <button
-          className={['set-row', set.id === newSetId && 'new', waiting && 'pending'].filter(Boolean).join(' ')}
+          className={set.id === newSetId ? 'set-row new' : 'set-row'}
           onClick={() => setEditor({ mode: 'edit', set })}
-          data-testid={waiting ? 'pending-set' : 'saved-set'}
+          data-testid="saved-set"
         >
           <span className="set-number num">
             #{i + 1}
@@ -283,34 +265,9 @@ export function WorkoutDetailPage() {
               <span className="set-rpe">{set.rpe != null ? t.rpe(formatKg(set.rpe)) : ''}</span>
             </>
           )}
-          {waiting ? (
-            <span className="pending-badge">
-              <CloudUploadIcon size={13} />
-              {t.waitingBadge}
-            </span>
-          ) : (
-            set.id === newSetId && <SavedCheck />
-          )}
+          {set.id === newSetId && <SavedCheck />}
         </button>
       </SwipeToDelete>
-    )
-  }
-
-  const renderGroup = (group: ExerciseGroup, index: number) => (
-    <section
-      key={group.exerciseId}
-      className="exercise-group"
-      data-muscle={muscleOf(group.exerciseId) ?? undefined}
-      style={{ animationDelay: `${index * 40}ms` }}
-    >
-      <div className="exercise-group-body">
-        <h3 className="exercise-group-title">
-          {group.exerciseName}
-          {muscleOf(group.exerciseId) && <span className="muscle-tag">{t.muscleGroups[muscleOf(group.exerciseId)!] ?? muscleOf(group.exerciseId)}</span>}
-        </h3>
-        {group.sets.map((set, i) => renderSet(set, i, group.exerciseName))}
-      </div>
-    </section>
   )
 
   return (
@@ -321,21 +278,16 @@ export function WorkoutDetailPage() {
         </button>
         <h1>{t.workout}</h1>
         {workout && (
-          <div style={{ position: 'relative' }}>
-            <button className="icon-btn" onClick={() => setMenuOpen((open) => !open)} aria-label="Menu">
-              ⋮
-            </button>
-            {menuOpen && (
-              <div className="menu">
-                <button onClick={() => (setMenuOpen(false), setFinishing(true))}>{t.finishWorkout}</button>
-                <button onClick={() => (setMenuOpen(false), setEditingWorkout(true))}>{t.editWorkout}</button>
-                {visibleSets.length > 0 && <button onClick={() => (setMenuOpen(false), setSavingRoutine(true))}>{t.saveAsRoutine}</button>}
-                <button className="danger" onClick={deleteWorkout}>
-                  {t.deleteWorkout}
-                </button>
-              </div>
-            )}
-          </div>
+          <Menu
+            label="Menu"
+            items={[
+              { label: t.finishWorkout, onSelect: () => setFinishing(true) },
+              { label: t.editWorkout, onSelect: () => setEditingWorkout(true) },
+              ...(routine && cards.length > 0 ? [{ label: t.updateRoutineFromWorkout, onSelect: () => void updateRoutine() }] : []),
+              ...(visibleSets.length > 0 ? [{ label: t.saveAsRoutine, onSelect: () => setSavingRoutine(true) }] : []),
+              { label: t.deleteWorkout, danger: true, onSelect: () => void deleteWorkout() },
+            ]}
+          />
         )}
       </div>
 
@@ -349,7 +301,6 @@ export function WorkoutDetailPage() {
           <DetailSkeleton />
         )
       ) : !workout ? (
-        // A failed refetch keeps the loaded workout on screen (offline in the gym); only a first load shows the error
         <ErrorState error={query.error} onRetry={() => query.refetch()} onBack={() => goBackOrHome(navigate)} />
       ) : (
         <>
@@ -361,24 +312,24 @@ export function WorkoutDetailPage() {
             volume={volume}
             fromRoutine={routineId != null}
           />
-          {plan.data && plan.data.length > 0 ? (
+          {cards.length > 0 ? (
             <WorkoutMode
-              plan={plan.data}
+              plan={plan.data ?? []}
               sets={visibleSets}
               muscleOf={muscleOf}
               renderSet={renderSet}
-              renderExtra={renderGroup}
               onLog={logPlannedSet}
               isCardio={(exerciseId) => exercises.data?.some((e) => e.id === exerciseId && isCardioExercise(e)) ?? false}
               onLogCardio={(exerciseId) => {
                 const exercise = exercises.data?.find((e) => e.id === exerciseId)
                 if (exercise) setEditor({ mode: 'add', exercise })
               }}
+              onPlanChange={(items) => void changePlan(items)}
+              onAddBelow={(exerciseId) => setAdding({ below: exerciseId })}
+              onRemove={(card) => void removeExercise(card)}
             />
-          ) : visibleSets.length === 0 ? (
-            <MessageState icon={<DumbbellIcon size={32} />} title={t.detailEmptyTitle} body={t.detailEmptyBody} />
           ) : (
-            <div className="set-groups">{groupByExercise(visibleSets).map(renderGroup)}</div>
+            !plan.isPending && <MessageState icon={<DumbbellIcon size={32} />} title={t.detailEmptyTitle} body={t.detailEmptyBody} />
           )}
           {/* Which muscles this workout hit so far, from each exercise's muscles; no extra request */}
           {visibleSets.length > 0 && (
@@ -395,12 +346,17 @@ export function WorkoutDetailPage() {
               </span>
             </button>
           )}
-          <button className="fab" onClick={() => setEditor({ mode: 'add' })} data-testid="fab-add-set">
-            <span className="fab-plus">+</span> {t.addSet}
+          <button className="fab" onClick={() => setAdding({ below: null })} data-testid="fab-add-exercise">
+            <span className="fab-plus">+</span> {t.addExercise}
           </button>
         </>
       )}
 
+      {adding && (
+        <Sheet title={t.chooseExercises} onClose={() => setAdding(null)}>
+          <ExercisePicker addedIds={new Set(cards.map((card) => card.item.exerciseId))} onAdd={(picked) => void addExercises(picked)} />
+        </Sheet>
+      )}
       {editor && workout && (
         <SetEditorSheet
           {...editorProps(editor, visibleSets, saving)}
@@ -549,7 +505,7 @@ function EditWorkoutSheet({ workout, onClose, onSaved }: { workout: WorkoutDetai
   )
 }
 
-/** Turns this workout into a routine: the server takes each exercise's set count and most common reps. */
+/** Turns this workout into a routine: with each exercise's set count and most common reps. */
 function SaveAsRoutineSheet({ workout, onClose }: { workout: WorkoutDetail; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()

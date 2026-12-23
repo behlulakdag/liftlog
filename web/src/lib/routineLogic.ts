@@ -1,20 +1,21 @@
-import type { PlanItem, RoutineExercise, RoutineInput, WorkoutSet } from '../api/types'
-import { formatKg } from './format'
-import { t } from './i18n'
-import { groupByExercise, type ExerciseGroup } from './workoutLogic'
+import type { PlanEntryInput, PlanItem, RoutineExercise, RoutineInput, WorkoutSet } from '../api/types'
+import { formatLoad } from './format'
+import { groupByExercise } from './workoutLogic'
 
-// Pure logic for routines and workout mode, kept apart from the components so it can be unit-tested.
+// Pure logic for routines and the workout screen, kept apart from the components so it can be unit-tested.
 
 export const WEIGHT_STEP_KG = 2.5
 const MAX_WEIGHT_KG = 9999.99
 const MAX_REPS = 1000
 
 export const ROUTINE_NAME_MAX = 60
-export const ROUTINE_MAX_EXERCISES = 20
-export const ROUTINE_MAX_SETS = 10
 export const ROUTINE_MAX_REPS = 100
+/** Far beyond any real workout; only keeps a stuck finger from creating thousands of rows */
+export const MAX_PLANNED_SETS = 99
+const DEFAULT_SETS = 3
+const DEFAULT_REPS = 10
 
-/** A planned row's values as the user sees them; strings so an empty weight can be told apart from 0. */
+/** An open row's values as the user sees them; strings so an empty weight can be told apart from 0. */
 export interface RowValues {
   weight: string
   reps: string
@@ -22,53 +23,95 @@ export interface RowValues {
 
 export interface PlannedRow extends RowValues {
   key: string
-  /** 0-based position of this set within the exercise's plan; stays the same as earlier rows get logged */
+  /** 0-based position of this set within the exercise; stays the same as earlier rows get logged */
   setIndex: number
 }
 
-export interface PlannedExercise {
+/** One exercise of the workout: what was logged, then what is still open. */
+export interface WorkoutCard {
   item: PlanItem
-  /** Sets already logged for this plan entry, shown above the planned rows */
   logged: WorkoutSet[]
   rows: PlannedRow[]
 }
 
-/** Prefill: the suggested weight, else last time's, else empty (bodyweight: no added load). */
-export function defaultRowValues(item: PlanItem): RowValues {
-  const weight = item.suggestedWeightKg ?? item.lastWeightKg ?? (item.bodyweight ? 0 : null)
-  return { weight: weight === null ? '' : String(weight), reps: String(item.suggestedReps ?? item.targetReps) }
-}
-
-export const rowKey = (itemIndex: number, setIndex: number) => `${itemIndex}:${setIndex}`
+export const rowKey = (exerciseId: number, setIndex: number) => `${exerciseId}:${setIndex}`
 
 /**
- * Planned rows are never stored: they are the routine minus the sets already logged. The count comes
- * from the workout's own sets (not the plan's loggedSets) so a set that was just added or is hidden
- * behind an undo toast changes the rows at once. If a routine lists an exercise twice, the earlier entry
- * takes its sets first and the last one also collects any extra sets of that exercise.
+ * Prefill: exactly the same set of the last workout. A set beyond those repeats what was just logged today, and
+ * a first time starts empty. Nothing is ever added on top; progressing is the lifter's own call.
  */
-export function buildWorkoutPlan(
-  items: PlanItem[],
-  sets: WorkoutSet[],
-  edits: Record<string, RowValues>,
-): { exercises: PlannedExercise[]; extras: ExerciseGroup[] } {
-  const groups = groupByExercise(sets)
-  const queues = new Map(groups.map((group) => [group.exerciseId, [...group.sets]]))
-  const lastIndexOf = new Map(items.map((item, index) => [item.exerciseId, index]))
+export function prefillRow(item: PlanItem, setIndex: number, logged: WorkoutSet[]): RowValues {
+  const source = item.lastSets[setIndex] ?? logged.at(-1) ?? item.lastSets.at(-1)
+  if (source) return { weight: String(source.weightKg), reps: String(source.reps) }
+  return { weight: item.bodyweight ? '0' : '', reps: item.targetReps === null ? '' : String(item.targetReps) }
+}
 
-  const exercises = items.map((item, itemIndex) => {
-    const queue = queues.get(item.exerciseId) ?? []
-    const logged = lastIndexOf.get(item.exerciseId) === itemIndex ? queue.splice(0) : queue.splice(0, item.plannedSets)
-    const defaults = defaultRowValues(item)
+/**
+ * The workout as cards, in the plan's order; exercises logged without being planned follow at the end. Open rows
+ * are never stored: they are the planned count minus the logged sets, so there can always be more sets than planned.
+ */
+export function buildCards(plan: PlanItem[], sets: WorkoutSet[], edits: Record<string, RowValues>): WorkoutCard[] {
+  const groups = new Map(groupByExercise(sets).map((group) => [group.exerciseId, group]))
+  const items = new Map<number, PlanItem>()
+  for (const item of plan) {
+    // Old routines could list an exercise twice; on the workout it is one card with all its sets
+    const known = items.get(item.exerciseId)
+    items.set(item.exerciseId, known ? { ...known, plannedSets: known.plannedSets + item.plannedSets } : item)
+  }
+  for (const group of groups.values()) {
+    if (items.has(group.exerciseId)) continue
+    const { exerciseId, exerciseName: name } = group
+    items.set(exerciseId, { exerciseId, name, bodyweight: group.sets[0].bodyweight, plannedSets: group.sets.length, targetReps: null, lastSets: [], lastDate: null })
+  }
+  return [...items.values()].map((item) => {
+    const logged = groups.get(item.exerciseId)?.sets ?? []
     const rows: PlannedRow[] = []
     for (let setIndex = logged.length; setIndex < item.plannedSets; setIndex++) {
-      const key = rowKey(itemIndex, setIndex)
-      rows.push({ key, setIndex, ...(edits[key] ?? defaults) })
+      const key = rowKey(item.exerciseId, setIndex)
+      // An extra set repeats the open row above it, with whatever was typed there
+      const above = setIndex >= item.lastSets.length ? rows.at(-1) : undefined
+      const values = edits[key] ?? above ?? prefillRow(item, setIndex, logged)
+      rows.push({ key, setIndex, weight: values.weight, reps: values.reps })
     }
     return { item, logged, rows }
   })
-  const extras = groups.filter((group) => !lastIndexOf.has(group.exerciseId))
-  return { exercises, extras }
+}
+
+/** The cards as they are stored: their order and how many sets each is meant to have. */
+export const toPlanEntries = (items: PlanItem[]): PlanEntryInput[] =>
+  items.map((item) => ({ exerciseId: item.exerciseId, sets: Math.min(MAX_PLANNED_SETS, item.plannedSets), targetReps: item.targetReps }))
+
+/** One more (or one fewer) open row; never below what is already logged. */
+export function withRowCount(cards: WorkoutCard[], exerciseId: number, delta: 1 | -1): PlanItem[] {
+  return cards.map(({ item, logged }) =>
+    item.exerciseId === exerciseId ? { ...item, plannedSets: Math.max(logged.length, Math.max(item.plannedSets, logged.length) + delta) } : item,
+  )
+}
+
+/** The routine this workout turned into: the sets done (or still planned), and the reps done most often. */
+export function routineFromCards(cards: WorkoutCard[]): RoutineInput['exercises'] {
+  return cards.map(({ item, logged }) => ({
+    exerciseId: item.exerciseId,
+    sets: Math.max(1, logged.length || item.plannedSets),
+    targetReps: clampTargetReps(usualReps(logged) ?? item.targetReps ?? item.lastSets[0]?.reps ?? DEFAULT_REPS),
+  }))
+}
+
+function usualReps(sets: WorkoutSet[]): number | undefined {
+  const counts = new Map<number, number>()
+  for (const set of sets) counts.set(set.reps, (counts.get(set.reps) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0]
+}
+
+/** A past workout as the plan of a new one. */
+export const planFromSets = (sets: WorkoutSet[]): PlanEntryInput[] =>
+  groupByExercise(sets).map((group) => ({ exerciseId: group.exerciseId, sets: group.sets.length, targetReps: usualReps(group.sets) ?? null }))
+
+/** "80 kg × 8 · 8 · 6", with the weight repeated only where it changes: "80 kg × 8 · 85 kg × 6" */
+export function lastSetsText(item: Pick<PlanItem, 'lastSets' | 'bodyweight'>): string {
+  return item.lastSets
+    .map((set, i) => (i > 0 && item.lastSets[i - 1].weightKg === set.weightKg ? String(set.reps) : `${formatLoad(set.weightKg, item.bodyweight)} × ${set.reps}`))
+    .join(' · ')
 }
 
 /**
@@ -103,57 +146,58 @@ export function stepReps(reps: string, delta: number): string {
   return String(Math.min(MAX_REPS, Math.max(1, base + delta)))
 }
 
-export type SuggestionKind = 'increase' | 'same' | 'first'
-
-/** The small tag on an exercise card: "↑ 2,5 kg", "+1 rep", "Same weight" or "First time". */
-export function suggestionTag(item: PlanItem): { kind: SuggestionKind; text: string } {
-  switch (item.suggestion) {
-    case 'INCREASE':
-      // Bodyweight exercises progress by reps (suggestedReps > targetReps), everything else by weight
-      if (item.bodyweight) {
-        const extraReps = item.suggestedReps != null ? item.suggestedReps - item.targetReps : 1
-        return { kind: 'increase', text: t.suggestMoreReps(Math.max(1, extraReps)) }
-      }
-      if (item.increaseKg != null && item.increaseKg > 0) return { kind: 'increase', text: t.suggestIncreaseKg(formatKg(item.increaseKg)) }
-      return { kind: 'increase', text: t.suggestIncreaseKg(formatKg(WEIGHT_STEP_KG)) }
-    case 'SAME':
-      return { kind: 'same', text: t.suggestSame }
-    default:
-      return { kind: 'first', text: t.suggestFirst }
-  }
-}
-
 /** "Bench Press 3×8 · Row 3×10" */
 export function routineSummary(exercises: Pick<RoutineExercise, 'name' | 'sets' | 'targetReps'>[]): string {
   return exercises.map((e) => `${e.name} ${e.sets}×${e.targetReps}`).join(' · ')
 }
 
-export const clampRoutineSets = (n: number) => Math.min(ROUTINE_MAX_SETS, Math.max(1, Math.round(n)))
+export const clampSets = (n: number) => Math.min(MAX_PLANNED_SETS, Math.max(1, Math.round(n)))
 export const clampTargetReps = (n: number) => Math.min(ROUTINE_MAX_REPS, Math.max(1, Math.round(n)))
 
-/** The list with one element moved up (-1) or down (+1); out-of-range moves return it unchanged. */
-export function moveItem<T>(list: T[], index: number, offset: -1 | 1): T[] {
-  const target = index + offset
-  if (index < 0 || index >= list.length || target < 0 || target >= list.length) return list
+/** The list with one element taken out and put back at another place. */
+export function moveTo<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list
   const next = [...list]
-  ;[next[index], next[target]] = [next[target], next[index]]
+  next.splice(to, 0, ...next.splice(from, 1))
   return next
 }
 
-export type RoutineField = 'name' | 'exercises' | 'duplicate'
+/** A newly picked exercise takes over the scheme of the one before it, since routines tend to repeat it. */
+export const newRoutineExercise = (exercise: Pick<RoutineExercise, 'name' | 'bodyweight'> & { id: number }, previous: RoutineExercise | undefined): RoutineExercise => ({
+  exerciseId: exercise.id,
+  name: exercise.name,
+  bodyweight: exercise.bodyweight,
+  sets: previous?.sets ?? DEFAULT_SETS,
+  targetReps: previous?.targetReps ?? DEFAULT_REPS,
+})
 
-/** Same limits as the backend: name 1–60 after trimming, 1–20 exercises, no exercise twice. */
+/** Routines saved long ago may list an exercise twice; in the editor it is one row with all its sets. */
+export function mergeDuplicates(exercises: RoutineExercise[]): RoutineExercise[] {
+  const merged = new Map<number, RoutineExercise>()
+  for (const exercise of exercises) {
+    const known = merged.get(exercise.exerciseId)
+    merged.set(exercise.exerciseId, known ? { ...known, sets: known.sets + exercise.sets } : exercise)
+  }
+  return [...merged.values()]
+}
+
+/** Sets a newly added exercise starts with: as many as last time, else as many as the exercise above it. */
+export const plannedSetsFor = (item: Pick<PlanItem, 'lastSets'>, above: Pick<PlanItem, 'plannedSets'> | undefined) =>
+  item.lastSets.length || above?.plannedSets || DEFAULT_SETS
+
+export type RoutineField = 'name' | 'exercises'
+
+/** A routine needs a name and at least one exercise. */
 export function validateRoutine(name: string, exercises: RoutineExercise[]): { input: RoutineInput | null; errors: Set<RoutineField> } {
   const errors = new Set<RoutineField>()
   const trimmed = name.trim()
   if (trimmed.length === 0 || trimmed.length > ROUTINE_NAME_MAX) errors.add('name')
-  if (exercises.length === 0 || exercises.length > ROUTINE_MAX_EXERCISES) errors.add('exercises')
-  if (new Set(exercises.map((e) => e.exerciseId)).size !== exercises.length) errors.add('duplicate')
+  if (exercises.length === 0) errors.add('exercises')
   if (errors.size > 0) return { input: null, errors }
   return {
     input: {
       name: trimmed,
-      exercises: exercises.map((e) => ({ exerciseId: e.exerciseId, sets: clampRoutineSets(e.sets), targetReps: clampTargetReps(e.targetReps) })),
+      exercises: exercises.map((e) => ({ exerciseId: e.exerciseId, sets: clampSets(e.sets), targetReps: clampTargetReps(e.targetReps) })),
     },
     errors,
   }
