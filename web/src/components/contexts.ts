@@ -14,10 +14,23 @@ export const useToast = () => useContext(ToastContext)
 
 export interface RestTimerApi {
   start: () => void
+  stop: () => void
 }
 
-export const RestTimerContext = createContext<RestTimerApi>({ start: () => {} })
+/** Starting and stopping only; apart from the clock so a page that just starts it is not redrawn every tick */
+export const RestTimerContext = createContext<RestTimerApi>({ start: () => {}, stop: () => {} })
 export const useRestTimer = () => useContext(RestTimerContext)
+
+export interface RestClock {
+  /** Whole seconds left; null when nobody is resting (or the rest has just ended) */
+  secondsLeft: number | null
+  /** The rest ran out a moment ago */
+  justEnded: boolean
+  adjust: (deltaSeconds: number) => void
+}
+
+export const RestClockContext = createContext<RestClock>({ secondsLeft: null, justEnded: false, adjust: () => {} })
+export const useRestClock = () => useContext(RestClockContext)
 
 export interface ConfirmOptions {
   /** Defaults to the generic "Delete this?" question */
