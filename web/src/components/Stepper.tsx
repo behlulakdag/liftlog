@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { keepsKeyboard } from './keyboard'
 
 interface StepperProps {
   label: string
@@ -19,7 +20,7 @@ interface StepperProps {
 export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, minusDisabled, plusDisabled, onType, invalid }: StepperProps) {
   return (
     <div className={invalid ? 'stepper invalid' : 'stepper'} role="group" aria-label={label}>
-      <button type="button" onClick={onMinus} disabled={minusDisabled} aria-label={minusLabel}>
+      <button type="button" {...keepsKeyboard} onClick={onMinus} disabled={minusDisabled} aria-label={minusLabel}>
         −
       </button>
       {onType ? (
@@ -36,7 +37,7 @@ export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, 
           {value}
         </span>
       )}
-      <button type="button" onClick={onPlus} disabled={plusDisabled} aria-label={plusLabel}>
+      <button type="button" {...keepsKeyboard} onClick={onPlus} disabled={plusDisabled} aria-label={plusLabel}>
         +
       </button>
     </div>
