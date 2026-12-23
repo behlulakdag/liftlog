@@ -1323,6 +1323,20 @@ body:has(.rest-timer) .toast {
   padding: 10px 0;
 }
 
+.skeleton-set-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 70svh;
+}
+
+.skeleton-numbers {
+  display: flex;
+  gap: 24px;
+  margin-top: auto;
+  padding-bottom: 20px;
+}
+
 .skeleton-chart {
   display: flex;
   align-items: flex-end;
@@ -2983,7 +2997,7 @@ body:has(.rest-timer) .toast {
 .lol-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px 8px;
+  gap: 20px 16px;
   margin: 0 0 16px;
 }
 
@@ -2997,16 +3011,11 @@ body:has(.rest-timer) .toast {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 8px 8px;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  box-shadow: none;
+  padding: 0;
 }
 
 .lol-tile small {
-  min-height: 2.4em;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text-muted);
@@ -3031,11 +3040,8 @@ body:has(.rest-timer) .toast {
   flex-direction: column;
   gap: 6px;
   margin: 0 0 16px;
-  padding: 10px 12px;
+  padding: 0;
   list-style: none;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--surface);
 }
 
 .lol-bar-row {
@@ -3253,7 +3259,7 @@ body:has(.rest-timer) .toast {
 .board-toggle button {
   height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--outline);
+  border: 0;
   border-radius: var(--radius-s);
   font-size: 12px;
   font-weight: 600;
@@ -3553,7 +3559,7 @@ a.lol-match:active {
 .lol-stat-group {
   --group-accent: var(--primary);
   position: relative;
-  padding: 18px 0 0;
+  padding: 20px 0 16px;
 }
 
 .lol-stat-group.vision {
@@ -3572,8 +3578,8 @@ a.lol-match:active {
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
   align-self: flex-start;
 }
 
@@ -3588,11 +3594,7 @@ a.lol-match:active {
 /* Dense, so the double-width K / D / A tile never leaves a hole at the end of a row */
 .lol-stat-group .lol-tiles {
   grid-auto-flow: row dense;
-  margin-bottom: 14px;
-}
-
-.lol-stat-group .lol-tile::before {
-  background: var(--group-accent);
+  margin: 14px 0;
 }
 
 .lol-stat-group .lol-tile strong {
@@ -3639,9 +3641,6 @@ a.lol-match:active {
 .lol-trend-card,
 .gold-lead-card {
   position: relative;
-  padding: 16px 12px 12px 16px;
-  box-shadow: none;
-  margin-right: 6px;
 }
 
 .lol-metric-chips {

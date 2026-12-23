@@ -4,13 +4,12 @@ import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
 import type { Routine, WorkoutSummary } from '../api/types'
 import { isCardioSet } from '../lib/cardio'
-import { isMarkedFinished } from '../lib/finishedWorkout'
 import { formatLoad } from '../lib/format'
-import { giantTitle } from '../lib/giantTitle'
+import { giantTitle, splitRoutineName } from '../lib/giantTitle'
 import { t } from '../lib/i18n'
 import { setsLine, spokenName } from '../lib/progressText'
-import { buildCards } from '../lib/routineLogic'
 import { groupByExercise } from '../lib/workoutLogic'
+import type { WorkoutInProgress } from './useWorkoutInProgress'
 
 const SHOWN_EXERCISES = 5
 
@@ -21,29 +20,8 @@ interface Line {
   done?: boolean
 }
 
-/** "Gün 2 · Alt A" is day two of a program; the part people call it by is the last one. */
-export function splitRoutineName(name: string): { prefix: string | null; title: string } {
-  const parts = name.split(' · ')
-  return parts.length > 1 ? { prefix: parts[0], title: parts.slice(1).join(' · ') } : { prefix: null, title: name }
-}
-
-/** Today's workout with sets still open, if there is one that was not closed with "Done". */
-export function useWorkoutInProgress(workouts: WorkoutSummary[], today: string) {
-  const candidate = workouts.find((workout) => workout.workoutDate === today && !isMarkedFinished(workout.id))
-  const id = candidate?.id ?? 0
-  const detail = useQuery({ queryKey: queryKeys.workout(id), queryFn: () => api.workout(id), enabled: candidate !== undefined })
-  const plan = useQuery({ queryKey: queryKeys.workoutPlan(id), queryFn: () => api.workoutPlan(id), enabled: candidate !== undefined, retry: false })
-  if (!candidate) return { checking: false, workout: null }
-  if (detail.isPending || plan.isPending) return { checking: true, workout: null }
-  const cards = buildCards(plan.data ?? [], detail.data?.sets ?? [], {})
-  const open = cards.filter(({ logged, rows }) => rows.length > 0 && !logged.some(isCardioSet))
-  return { checking: false, workout: open.length > 0 ? { summary: candidate, cards, setsLeft: open.reduce((sum, card) => sum + card.rows.length, 0) } : null }
-}
-
-type InProgress = NonNullable<ReturnType<typeof useWorkoutInProgress>['workout']>
-
 /** The workout that is under way: the same screen as before starting, with what is left instead of the weights. */
-export function ContinueWorkout({ workout, onChooseOther }: { workout: InProgress; onChooseOther: () => void }) {
+export function ContinueWorkout({ workout, onChooseOther }: { workout: WorkoutInProgress; onChooseOther: () => void }) {
   const lines = workout.cards.map(({ item, logged, rows }) => {
     const done = rows.length === 0 || logged.some(isCardioSet)
     return { key: item.exerciseId, name: item.name, value: done ? t.exerciseDone : `${logged.length} / ${logged.length + rows.length}`, done }

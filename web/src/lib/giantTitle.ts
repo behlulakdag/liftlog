@@ -36,3 +36,9 @@ function splitEvenly(words: string[], count: number): string[] {
   }
   return best
 }
+
+/** "Gün 2 · Alt A" is day two of a program; the part people call it by is the last one. */
+export function splitRoutineName(name: string): { prefix: string | null; title: string } {
+  const parts = name.split(' · ')
+  return parts.length > 1 ? { prefix: parts[0], title: parts.slice(1).join(' · ') } : { prefix: null, title: name }
+}
