@@ -6,6 +6,7 @@ import { queryKeys } from '../api/queryKeys'
 import type { Profile } from '../api/types'
 import { Sheet } from '../components/Sheet'
 import { ExportCard } from '../components/ExportCard'
+import { BackupStatusCard } from '../components/Backup'
 import { BackupCard } from '../components/Passkey'
 import { RecoveryCodeCard } from '../components/RecoveryCard'
 import { ShareTrainingToggle } from '../components/ShareTraining'
@@ -131,6 +132,7 @@ export function ProfilePage() {
       <WeightCard profileWeightKg={data.bodyWeightKg} />
       <ShareTrainingToggle enabled={data.shareTraining === true} />
 
+      <BackupStatusCard />
       {/* With passkeys the Face ID backup leads and the code folds under it; without them, today's code card */}
       {passkeysSupported() ? (
         <>
