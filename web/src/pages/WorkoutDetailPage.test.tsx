@@ -226,7 +226,7 @@ describe('workout mode', () => {
     workoutServer({ routineId: null, plan: [] })
     const user = renderDetail()
     expect(await screen.findByText(t.detailEmptyTitle)).toBeInTheDocument()
-    await user.click(screen.getByTestId('fab-add-exercise'))
+    await user.click(screen.getByTestId('add-exercise'))
     await user.click(await screen.findByRole('button', { name: 'Squat' }))
     await user.click(screen.getByTestId('add-selected'))
     expect(await screen.findByTestId('plan-card-5')).toBeInTheDocument()

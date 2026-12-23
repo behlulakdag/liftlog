@@ -177,7 +177,7 @@ function PlannedSetRow({ row, bodyweight, open, invalid, pending, onToggle, onCh
           {weightText}
         </button>
         <button type="button" className="planned-value reps num" onClick={onToggle} aria-expanded={open} aria-label={`${t.reps}: ${row.reps}`}>
-          × {row.reps}
+          × {row.reps || '–'}
         </button>
         <button type="button" className="tick-btn" onClick={onTick} disabled={pending} aria-label={t.logPlannedSet(number)}>
           {pending ? <span className="spinner small" /> : '✓'}

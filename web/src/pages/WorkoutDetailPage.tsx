@@ -331,6 +331,10 @@ export function WorkoutDetailPage() {
           ) : (
             !plan.isPending && <MessageState icon={<DumbbellIcon size={32} />} title={t.detailEmptyTitle} body={t.detailEmptyBody} />
           )}
+          {/* In the list, not floating: a floating button would cover the ✓ buttons on the right */}
+          <button className="add-exercise-btn workout-add-exercise" onClick={() => setAdding({ below: null })} data-testid="add-exercise">
+            + {t.addExercise}
+          </button>
           {/* Which muscles this workout hit so far, from each exercise's muscles; no extra request */}
           {visibleSets.length > 0 && (
             <RecapMuscles
@@ -346,9 +350,6 @@ export function WorkoutDetailPage() {
               </span>
             </button>
           )}
-          <button className="fab" onClick={() => setAdding({ below: null })} data-testid="fab-add-exercise">
-            <span className="fab-plus">+</span> {t.addExercise}
-          </button>
         </>
       )}
 
