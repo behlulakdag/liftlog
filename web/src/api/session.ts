@@ -26,6 +26,8 @@ interface DeviceCredentials extends Credentials {
    * account's real password, so it must never be shown as the recovery code. "New code" clears it.
    */
   via?: 'passkey'
+  /** This phone made the account, so the server cannot hold anything older for it */
+  madeHere?: true
 }
 
 function randomPassword(): string {
@@ -141,6 +143,11 @@ export function restoredWithPasskey(): boolean {
   return readCredentials()?.via === 'passkey'
 }
 
+/** False for an account from before the phone kept its own data, and for one that was restored. */
+export function accountMadeHere(): boolean {
+  return readCredentials()?.madeHere === true
+}
+
 export function hasPendingPassword(): boolean {
   return readCredentials()?.pendingPassword != null
 }
@@ -188,7 +195,7 @@ export function signInDevice(): Promise<void> {
 async function doSignIn() {
   let credentials = readCredentials()
   if (!credentials) {
-    credentials = generateCredentials()
+    credentials = { ...generateCredentials(), madeHere: true }
     // Stored before calling the server, so a retry after a lost response reuses the same account
     writeCredentials(credentials)
     setToken((await api.register(credentials.email, credentials.password)).token)

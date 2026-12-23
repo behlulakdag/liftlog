@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { accountMadeHere } from '../api/session'
 import { errorMessage, formatRelativeTime } from '../lib/format'
 import { t } from '../lib/i18n'
 import { runBackup, useBackupStatus } from '../local'
@@ -26,7 +27,7 @@ function useBackupSchedule() {
 export function BackupNotice() {
   useBackupSchedule()
   const { imported, running, error } = useBackupStatus()
-  if (imported) return null
+  if (imported || accountMadeHere()) return null
   return (
     <div className={running ? 'sync-status' : 'sync-status offline'} role="status" data-testid="import-notice">
       <span className="sync-status-tile" aria-hidden>
