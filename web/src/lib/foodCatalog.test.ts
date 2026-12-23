@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogFood } from '../api/types'
-import { categoriesOf, entryName, foldTurkish, nutritionFor, searchFoods, sortByCategory, stepServings } from './foodCatalog'
+import { categoriesOf, entryName, nutritionFor, searchFoods, sortByCategory, stepServings } from './foodCatalog'
+import { foldTurkish } from './foldTurkish'
 
 const food = (id: number, nameTr: string, nameEn: string, kcalPer100g = 100, proteinPer100g = 10, servingG = 100, category = 'dish'): CatalogFood => ({
   id,
@@ -40,6 +41,12 @@ describe('searchFoods', () => {
   it('finds names typed without Turkish characters', () => {
     expect(searchFoods(catalog, 'corba').map((f) => f.id)).toEqual([1, 5])
     expect(searchFoods(catalog, 'gogsu').map((f) => f.id)).toEqual([3])
+  })
+
+  it('finds what was meant when a letter is wrong, but only if nothing matches as typed', () => {
+    const list = [food(1, 'Yoğurt', 'Yogurt'), food(2, 'Elma', 'Apple')]
+    expect(searchFoods(list, 'yogrut').map((f) => f.id)).toEqual([1])
+    expect(searchFoods(list, 'xqzw')).toEqual([])
   })
 
   it('needs every word, and also searches the English name', () => {

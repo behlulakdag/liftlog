@@ -1,5 +1,5 @@
 import type { Exercise } from '../api/types'
-import { foldTurkish } from './foodCatalog'
+import { foldTurkish } from './foldTurkish'
 
 // Search that forgives typing on a phone: Turkish letters, missing spaces, a wrong or swapped character, and
 // Turkish names for exercises whose catalog name is English.
