@@ -1,11 +1,15 @@
 package com.behlul.liftlog.service;
 
+import com.behlul.liftlog.dto.BackupDtos.TrainingFacts;
+import com.behlul.liftlog.dto.BackupDtos.WorkoutFacts;
 import com.behlul.liftlog.dto.GroupTrainingDtos.GroupTrainingMember;
 import com.behlul.liftlog.dto.GroupTrainingDtos.GroupTrainingResponse;
 import com.behlul.liftlog.dto.GroupTrainingDtos.LiftBest;
 import com.behlul.liftlog.entity.LolGroupMember;
 import com.behlul.liftlog.entity.User;
 import com.behlul.liftlog.exception.FieldValidationException;
+import com.behlul.liftlog.repository.BackupRepository;
+import com.behlul.liftlog.repository.BackupRepository.StoredTraining;
 import com.behlul.liftlog.repository.LolGroupMemberRepository;
 import com.behlul.liftlog.repository.StatsRepository;
 import com.behlul.liftlog.repository.UserLiftSet;
@@ -15,6 +19,7 @@ import com.behlul.liftlog.repository.UserWorkoutDate;
 import com.behlul.liftlog.security.CurrentUserProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -31,7 +36,8 @@ import java.util.stream.Collectors;
  * Friends compare training inside the group they already share for League (one group per user). Only
  * members who opted in (users.share_training) are summarized; the others appear by name alone. The summary
  * is numbers only: counts, volume, streak and estimated 1RMs. Workouts, notes, nutrition and body data are
- * never read here, so they cannot leak.
+ * never read here, so they cannot leak. The numbers come from the member's last backup; the database rows are only
+ * used for members whose app has not sent one yet.
  */
 @Service
 @Transactional(readOnly = true)
@@ -45,14 +51,19 @@ public class GroupTrainingService {
     private final LolGroupMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final StatsRepository statsRepository;
+    private final BackupRepository backupRepository;
+    private final JsonMapper jsonMapper;
     private final CurrentUserProvider currentUser;
     private final Clock clock;
 
     public GroupTrainingService(LolGroupMemberRepository memberRepository, UserRepository userRepository,
-                                StatsRepository statsRepository, CurrentUserProvider currentUser, Clock clock) {
+                                StatsRepository statsRepository, BackupRepository backupRepository,
+                                JsonMapper jsonMapper, CurrentUserProvider currentUser, Clock clock) {
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.statsRepository = statsRepository;
+        this.backupRepository = backupRepository;
+        this.jsonMapper = jsonMapper;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -84,6 +95,9 @@ public class GroupTrainingService {
                 .filter(id -> id.equals(me) || users.get(id).isShareTraining())
                 .toList();
 
+        Map<Long, TrainingFacts> factsByUser = backupRepository.findTrainingOf(visible).stream()
+                .collect(Collectors.toMap(StoredTraining::userId,
+                        stored -> jsonMapper.readValue(stored.json(), TrainingFacts.class)));
         Map<Long, List<LocalDate>> datesByUser = statsRepository.findWorkoutDatesOf(visible).stream()
                 .collect(Collectors.groupingBy(UserWorkoutDate::userId,
                         Collectors.mapping(UserWorkoutDate::workoutDate, Collectors.toList())));
@@ -100,7 +114,8 @@ public class GroupTrainingService {
                 result.add(GroupTrainingMember.hidden(user.getDisplayName()));
                 continue;
             }
-            TrainingNumbers numbers = summarize(datesByUser.getOrDefault(id, List.of()), totalsByUser.get(id),
+            TrainingFacts facts = factsByUser.get(id);
+            TrainingNumbers numbers = facts != null ? summarize(facts, from, to) : summarize(datesByUser.getOrDefault(id, List.of()), totalsByUser.get(id),
                     liftsByUser.getOrDefault(id, List.of()), from, to);
             result.add(new GroupTrainingMember(id, user.getDisplayName(), id.equals(me), user.isShareTraining(),
                     numbers.workouts(), numbers.totalVolumeKg(), numbers.sets(), numbers.weekStreak(),
@@ -110,6 +125,18 @@ public class GroupTrainingService {
     }
 
     record TrainingNumbers(int workouts, BigDecimal totalVolumeKg, long sets, int weekStreak, List<LiftBest> best) {
+    }
+
+    /** One user's numbers from their last backup. */
+    static TrainingNumbers summarize(TrainingFacts facts, LocalDate from, LocalDate to) {
+        List<WorkoutFacts> inWindow = facts.workouts().stream()
+                .filter(workout -> !workout.date().isBefore(from) && !workout.date().isAfter(to)).toList();
+        List<LocalDate> dates = facts.workouts().stream().map(WorkoutFacts::date).toList();
+        return new TrainingNumbers(inWindow.size(),
+                inWindow.stream().map(WorkoutFacts::volumeKg).reduce(BigDecimal.ZERO, BigDecimal::add),
+                inWindow.stream().mapToLong(WorkoutFacts::sets).sum(),
+                WeekStreak.compute(dates, to).weeks(),
+                BIG_LIFTS.stream().map(lift -> new LiftBest(lift, facts.best().get(lift))).toList());
     }
 
     /** One user's numbers from their rows; the streak and 1RM rules are the ones the Progress page uses. */
