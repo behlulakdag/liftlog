@@ -24,7 +24,9 @@ the same JWT-secured Spring Boot REST API backed by PostgreSQL, packaged with Do
 - **Exercises:** 16 built-in lifts and 16 calisthenics moves (pull-up, dip, muscle-up, pistol squat… and weighted versions), plus your own. The picker is grouped by muscle group with a bodyweight filter.
 - **Calisthenics:** bodyweight sets log only the extra load ("BW + 10 kg"); volume, PRs and e1RM add your profile body weight, so a weighted pull-up and a plain one compare fairly.
 - **No sign-up form:** each installation silently creates its own account (random credentials kept on the device) and authenticates with JWT. Every account sees only its own data.
-- **Routines and workout mode:** save a workout as a routine (or build one), start it with one tap, and tick off the planned sets prefilled with a progression suggestion (+2.5 kg after a fully completed session, one more rep for bodyweight moves). The exercise list covers gym machines and cable stations with a Machines filter.
+- **Free-form workouts:** start blank, from a routine or from a past workout. Every row is prefilled with exactly what you lifted last time, set by set, and nothing is forced: add a fifth set, insert an exercise anywhere, reorder by dragging, and update the routine from the workout only if you want to.
+- **Works without a server:** workouts, routines, nutrition and statistics live in a database on the phone (IndexedDB). One merged copy a day goes to the free server, so a new phone can get everything back; when the server is down nobody notices.
+- **Search that forgives:** `benhc pres` finds Bench Press and `şınav` finds Push-up; favorites and recently used exercises come first.
 - **Face ID backup (passkey):** one tap stores a passkey in iCloud Keychain; after a new phone or cleared Safari data, "Come back with Face ID" restores the log, and the device then signs in silently with its own secret. The recovery code stays as the backup of the backup.
 - **Recovery code:** the web app's hidden account can be carried to a new phone or back after Safari data is cleared: Profile shows, copies and shares a code, a new device restores with it, and "New code" signs every other device out.
 - **Profile:** name, height, body weight, BMI and a profile photo (resized to 256 px on the device before upload).
@@ -153,6 +155,7 @@ All endpoints are under `/api/v1`. Everything except `auth/register`, `auth/logi
 | PUT | `/profile/password` | Change the password (the web app's "New code"); every older token, device secret and passkey stops working |
 | GET / POST / PUT / DELETE | `/routines`, `/routines/{id}` | Saved routines: exercises with sets and target reps |
 | POST | `/routines/from-workout/{workoutId}`, `/routines/{id}/start` | Save a workout as a routine / start today's workout from one |
+| GET / PUT | `/backup` | The user's one merged backup; a stale write gets a 409 and is merged again |
 | GET | `/workouts/{id}/plan` | What is left of the routine, with a progression suggestion per exercise |
 | GET / POST | `/profile/passkeys`, `/profile/passkeys/options` | The account's passkeys / start and finish adding one (WebAuthn) |
 | POST | `/auth/passkey/options`, `/auth/passkey` | Sign in with a passkey (anonymous); the device sends a fresh secret for later silent logins |

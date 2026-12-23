@@ -6,8 +6,10 @@ Amaç: API'yi internette, kart bilgisi vermeden ve yönetilecek bir sunucu olmad
 - **Render:** `backend/Dockerfile` dosyasından API'yi derleyip çalıştırıyor. `main`'e gelen her
   backend değişikliğinde kendiliğinden yeniden yayınlanıyor. Ayarları depodaki `render.yaml` dosyasında.
 
-**Ücretsiz planın sınırı:** 15 dakika istek gelmezse API uyuyor. Sonraki ilk istek, sunucu açılana
-kadar bekliyor. Uygulama bu süre boyunca "Sunucu uyanıyor…" yazıyor ve zaman aşımına düşmüyor.
+**Ücretsiz planın sınırı:** 15 dakika istek gelmezse API uyuyor, Neon'un aylık ücretsiz işlem süresi de bitebiliyor
+(Kasım sonundaki kesintinin en olası nedeni bu). Sürüm 2.0'dan beri bu, kullanıcıyı durdurmuyor: antrenman, rutin,
+beslenme ve istatistikler telefondaki veritabanında. Sunucu yalnızca günde bir yedek, Face ID / kurtarma koduyla
+geri dönüş, League ve grup için gerekli. Kapalıysa yedek bir sonraki açılışta yeniden denenir.
 
 **Açılış süresi (0.1 CPU, 512 MB; `docker run --cpus 0.1 --memory 512m` ile ölçüldü):**
 
@@ -21,7 +23,7 @@ kadar bekliyor. Uygulama bu süre boyunca "Sunucu uyanıyor…" yazıyor ve zama
 - CDS: imaj oluşturulurken uygulama bir kez veritabanısız "eğitim" için açılıyor
   (`spring.context.exit=onRefresh`), yüklenen sınıflar `app.jsa` arşivine yazılıyor; gerçek açılışlar
   sınıfları yeniden ayrıştırmak yerine bu arşivden okuyor. Ayrıntılar `backend/Dockerfile` içinde.
-- Neden uyandırma isteği (ping) yok: Render ekibi uyumayı engellemek için atılan düzenli istekleri
+- Neden uyandırma isteği (ping) yok (`keep-alive.yml` 2.0'da kaldırıldı): Render ekibi uyumayı engellemek için atılan düzenli istekleri
   "ücretsiz planın ruhuna aykırı" buluyor; ayrıca API hiç uyumazsa Hikari'nin açık bağlantıları Neon'u da
   uyanık tutar ve aylık 100 saatlik ücretsiz işlem süresi ay ortasında biter. Behlül açılışı hızlandırmayı
   seçti. Hiç beklememek gerekirse seçenek Render Starter ($7/ay); o durumda `spring.datasource.hikari.minimum-idle: 0`
