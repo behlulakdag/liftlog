@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Exercise, PlanEntryInput, PlanItem, WorkoutDetail, WorkoutRecap, WorkoutSet } from '../api/types'
 import { ConfirmProvider } from '../components/Confirm'
-import { RestTimerContext, ToastContext, type ToastOptions } from '../components/contexts'
+import { RestTimerContext, ToastContext, type ShowToast, type ToastOptions } from '../components/contexts'
 import { formatKg } from '../lib/format'
 import { t } from '../lib/i18n'
 import { isMarkedFinished } from '../lib/finishedWorkout'
@@ -85,7 +85,7 @@ function workoutServer({ routineId = 3 as number | null, plan = [bench, deadlift
   return { calls, storeSet }
 }
 
-function renderDetail({ toast = () => {}, startRest = () => {}, stopRest = () => {} }: { toast?: (o: ToastOptions) => void; startRest?: () => void; stopRest?: () => void } = {}) {
+function renderDetail({ toast = () => {}, startRest = () => {}, stopRest = () => {} }: { toast?: ShowToast; startRest?: () => void; stopRest?: () => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter([{ path: '/workouts/:id', element: <WorkoutDetailPage /> }, { path: '/', element: <p>home</p> }], { initialEntries: ['/workouts/7'] })
   render(
@@ -168,6 +168,20 @@ describe('set screen', () => {
     expect(screen.queryByTestId('undo-set')).not.toBeInTheDocument()
   })
 
+  it('takes the record message back together with the set', async () => {
+    workoutServer({ postSet: (body) => jsonResponse(201, { ...(body as object), id: 100, exerciseName: 'Bench Press', setOrder: 1, newPersonalRecord: true, bodyweight: false }) })
+    const dismiss = vi.fn()
+    const toast = vi.fn<ShowToast>(() => dismiss)
+    const user = renderDetail({ toast })
+    await setScreen()
+    await user.click(repsButton(8))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: t.newPr('Bench Press') })))
+
+    await user.click(await screen.findByTestId('undo-set'))
+
+    expect(dismiss).toHaveBeenCalledOnce()
+  })
+
   it('carries a new weight to the following sets', async () => {
     const { calls } = workoutServer()
     const user = renderDetail()
@@ -235,7 +249,7 @@ describe('set screen', () => {
   })
 
   it('stays on the set when saving fails, so it can be tapped again', async () => {
-    const toast = vi.fn()
+    const toast = vi.fn<ShowToast>()
     workoutServer({ postSet: () => jsonResponse(500, {}) })
     const user = renderDetail({ toast })
     await setScreen()
@@ -317,7 +331,7 @@ describe('set screen', () => {
 
   it('goes on to the next exercise, and to the overview after the last set', async () => {
     const stopRest = vi.fn()
-    const toast = vi.fn()
+    const toast = vi.fn<ShowToast>()
     const { calls } = workoutServer({ plan: [{ ...bench, plannedSets: 1 }, { ...deadlift, lastSets: [{ weightKg: 120, reps: 5 }] }] })
     const user = renderDetail({ stopRest, toast })
     await setScreen()
@@ -479,7 +493,7 @@ describe('overview', () => {
 
   it('shares a short text, or copies it where the phone cannot share', async () => {
     finished()
-    const toast = vi.fn()
+    const toast = vi.fn<ShowToast>()
     const user = renderDetail({ toast })
     await user.click(await screen.findByTestId('recap-share'))
     expect(await navigator.clipboard.readText()).toContain('Bench Press')
@@ -517,7 +531,7 @@ describe('deleting asks first', () => {
 
   it('a deleted set goes only after the confirm, behind the undo toast', async () => {
     const { calls } = oneSetWorkout()
-    const toast = vi.fn()
+    const toast = vi.fn<ShowToast>()
     const user = renderDetail({ toast })
 
     const editor = await openEditor(user)
@@ -571,7 +585,7 @@ describe('save as routine', () => {
 
   it('prefills the workout note, requires a name, posts it and confirms with a toast', async () => {
     const { calls } = workoutServer()
-    const toast = vi.fn()
+    const toast = vi.fn<ShowToast>()
     const user = renderDetail({ toast })
     await setScreen()
     await user.click(repsButton(8))

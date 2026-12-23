@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
@@ -40,6 +40,8 @@ export function WorkoutDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
+  /** Takes the "new record" message back when the set behind it is undone */
+  const dismissRecord = useRef<ReturnType<typeof toast>>(undefined)
   const confirm = useConfirm()
   const restTimer = useRestTimer()
 
@@ -158,7 +160,7 @@ export function WorkoutDetailPage() {
       setCelebrate(true)
       vibrate([30, 40, 30, 40, 80])
       setTimeout(() => setCelebrate(false), 1800)
-      toast({ message: t.newPr(records[0].exerciseName), durationMs: 4500 })
+      dismissRecord.current = toast({ message: t.newPr(records[0].exerciseName), durationMs: 4500 })
     } else {
       vibrate(20)
     }
@@ -201,6 +203,7 @@ export function WorkoutDetailPage() {
 
   /** "Undo" right after a tap: nothing to confirm, the set is seconds old. */
   const undoSet = async (set: WorkoutSet) => {
+    if (set.newPersonalRecord) dismissRecord.current?.()
     try {
       await api.deleteSet(set.id)
     } catch (error) {

@@ -9,7 +9,10 @@ export interface ToastOptions {
   durationMs?: number
 }
 
-export const ToastContext = createContext<(options: ToastOptions) => void>(() => {})
+/** Shows a message and returns a way to take that message back (does nothing once it is gone). */
+export type ShowToast = (options: ToastOptions) => void | (() => void)
+
+export const ToastContext = createContext<ShowToast>(() => {})
 export const useToast = () => useContext(ToastContext)
 
 export interface RestTimerApi {
