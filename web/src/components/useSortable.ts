@@ -63,12 +63,14 @@ export function useSortable(ids: number[], onMove: (from: number, to: number) =>
       const top = active.current!.pointerY - listTop() - own.height / 2
       const last = boxes.at(-1)!
       const shift = Math.min(last.top + last.height - own.height, Math.max(boxes[0].top, top)) - own.top
-      const middle = own.top + shift + own.height / 2
+      // Its leading edge decides, not its middle: that one can never get past the middle of the first or last row
+      const upper = own.top + shift
+      const lower = upper + own.height
       let to = from
       boxes.forEach((box, i) => {
         const center = box.top + box.height / 2
-        if (i < from && middle < center) to = Math.min(to, i)
-        if (i > from && middle > center) to = Math.max(to, i)
+        if (i < from && upper < center) to = Math.min(to, i)
+        if (i > from && lower > center) to = Math.max(to, i)
       })
       if (to !== current.to) vibrate(5)
       current = { ...current, to, shift }
