@@ -11,6 +11,11 @@ export interface Exercise {
   equipment?: 'BARBELL' | 'DUMBBELL' | 'MACHINE' | 'CABLE' | 'BODYWEIGHT' | 'CARDIO' | null
   /** Muscles the exercise works; missing from servers before the muscle map */
   muscles?: ExerciseMuscle[]
+  /** Starred by the user, so it is listed first in the picker */
+  favorite?: boolean
+  /** How many workouts had it, and the date of the last one */
+  timesUsed?: number
+  lastUsed?: string | null
 }
 
 export interface ExerciseMuscle {
@@ -97,23 +102,24 @@ export interface RoutineInput {
   exercises: { exerciseId: number; sets: number; targetReps: number }[]
 }
 
-export type ProgressionSuggestion = 'INCREASE' | 'SAME' | 'FIRST'
-
-/** One routine exercise inside a started workout: what is planned, what is logged, what to lift next. */
+/** One exercise of a workout's plan, with what was done the last time to start from. */
 export interface PlanItem {
   exerciseId: number
   name: string
   bodyweight: boolean
   plannedSets: number
-  loggedSets: number
-  targetReps: number
-  suggestedWeightKg: number | null
-  lastWeightKg: number | null
-  lastReps: number[]
-  suggestion: ProgressionSuggestion
-  increaseKg: number | null
-  /** Bodyweight exercises without added load progress by one rep instead of 2.5 kg */
-  suggestedReps?: number | null
+  /** null when the exercise was added without a target */
+  targetReps: number | null
+  /** The sets of the last workout with this exercise, in order; empty the first time */
+  lastSets: { weightKg: number; reps: number }[]
+  lastDate: string | null
+}
+
+/** What PUT /workouts/{id}/plan takes */
+export interface PlanEntryInput {
+  exerciseId: number
+  sets: number
+  targetReps: number | null
 }
 
 export interface Page<T> {

@@ -177,7 +177,7 @@ describe('recovery code session', () => {
     expect(sessionStorage.getItem(RESTORED_KEY)).toBe('Behlul')
   })
 
-  it('a late 401 for a replaced token does not sign the new token out', async () => {
+  it('a late 401 for a replaced token does not sign the new token out, and the request is repeated with it', async () => {
     store(STORED)
     localStorage.setItem('liftlog.token', 'old')
     let answerLate: (r: Response) => void = () => {}
@@ -185,6 +185,7 @@ describe('recovery code session', () => {
       .fn()
       .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerLate = resolve)))
       .mockResolvedValueOnce(jsonResponse(200, AUTH))
+      .mockResolvedValueOnce(jsonResponse(200, { content: [] }))
     vi.stubGlobal('fetch', fetchMock)
     const { regenerateRecoveryCode, session } = await import('./session')
     const { api } = await import('./endpoints')
@@ -193,19 +194,19 @@ describe('recovery code session', () => {
     await regenerateRecoveryCode()
     answerLate(jsonResponse(401, { status: 401 }))
 
-    await expect(slow).rejects.toMatchObject({ kind: 'unauthorized' })
+    await expect(slow).resolves.toEqual({ content: [] })
     expect(session.getToken()).toBe('jwt-token')
   })
 
-  it('starting fresh creates a brand-new account', async () => {
+  it('starting fresh makes a brand-new account without needing the server', async () => {
     store(STORED)
     const fetchMock = vi.fn(async () => jsonResponse(201, AUTH))
     vi.stubGlobal('fetch', fetchMock)
     const { startFresh, hasDeviceCredentials } = await import('./session')
 
-    await startFresh()
+    startFresh()
 
-    expect(call(fetchMock, 0)[0]).toMatch(/register$/)
+    expect(fetchMock).not.toHaveBeenCalled()
     expect(stored().email).not.toBe(STORED.email)
     expect(hasDeviceCredentials()).toBe(true)
   })
