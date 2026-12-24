@@ -96,7 +96,9 @@ export function TemplatePreview({
     if (busy || !input) return
     setBusy(andStart ? 'starting' : 'adding')
     try {
-      const routine = created ?? (await api.createRoutine(input))
+      // Starting the same template next week must not leave a second copy of it in the list
+      const existing = andStart ? queryClient.getQueryData<Routine[]>(queryKeys.routines)?.find((routine) => routine.name === input.name) : undefined
+      const routine = created ?? existing ?? (await api.createRoutine(input))
       setCreated(routine)
       await queryClient.invalidateQueries({ queryKey: queryKeys.routines })
       if (andStart) {

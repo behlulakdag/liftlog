@@ -231,6 +231,16 @@ describe('RoutinesSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('starts the routine made from a template earlier instead of adding a copy', async () => {
+    const { calls, user } = renderSheet([{ ...push, name: t.templateNames.upperA }])
+    await screen.findByRole('button', { name: t.startRoutineNamed(t.templateNames.upperA) })
+    await user.click(screen.getByRole('button', { name: t.templateNames.upperA }))
+    await waitFor(() => expect(screen.getByTestId('template-add-start')).toBeEnabled())
+    await user.click(screen.getByTestId('template-add-start'))
+    expect(await screen.findByText('opened workout 43')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/api/v1/routines/5/start'])
+  })
+
   it('cannot add a template when none of its exercises exist', async () => {
     const { calls, user } = renderSheet([])
     await user.click(await screen.findByRole('button', { name: t.templateNames.lowerA }))
