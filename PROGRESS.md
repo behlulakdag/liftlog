@@ -841,3 +841,13 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
 
 **Sıradaki adımlar:**
 1. Neon panelinde kota/durum kontrolü; veritabanı açılınca Render'da `liftlog-api` → Manual Deploy.
+
+## 2026-12-24 — Set kaydı düğmeyle, 2.1 (`fix/log-a-set-clearly`)
+
+- Geri bildirim: sayaç yok sanılmış, set ağırlığı girilememiş, şablondan antrenmana geçilememiş. Hepsi vardı ama görünmüyordu.
+- Tekrar sayısına dokunmak artık yalnızca seçiyor; "1. seti kaydet · 50 kg × 10" düğmesi kaydediyor ve sayacı başlatıyor.
+  Ağırlık boşsa düğme klavyeyi açıyor. Biten her setin kartında kilosu ve tekrarı yazıyor.
+- "Dinlenme 1:30" düğmesi set kaydetmeden de sayacı başlatıyor.
+- Şablonda büyük düğme "Antrenmana başla"; Rutinler listesinde her rutinin "Başla" düğmesi var. Şablona yeniden başlamak kopya eklemiyor.
+- Ses sistemi olmayan cihazda set kaydı durmuyor.
+- Emülatörde 2.0 üstüne 2.1 kurulumu (veri korunuyor), WebKit'te 360×800 ve 375×667 denendi.
