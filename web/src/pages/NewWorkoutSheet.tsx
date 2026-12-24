@@ -38,7 +38,8 @@ export function NewWorkoutSheet({ routines = [], offerTemplates = false, onClose
       const workout = await api.createWorkout(date, name, plan)
       await queryClient.invalidateQueries({ queryKey: queryKeys.workouts })
       onClose()
-      navigate(`/workouts/${workout.id}`, { viewTransition: true })
+      // No view transition here: WebKit's page process crashed animating into a workout list taller than the screen
+      navigate(`/workouts/${workout.id}`)
     } catch (error) {
       toast({ message: errorMessage(error) })
       setBusy(null)

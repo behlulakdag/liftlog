@@ -26,7 +26,8 @@ export function useStartRoutine(onStarted?: () => void) {
       queryClient.setQueryData(queryKeys.workout(workout.id), workout)
       await queryClient.invalidateQueries({ queryKey: queryKeys.workouts })
       onStarted?.()
-      navigate(`/workouts/${workout.id}`, { viewTransition: true })
+      // No view transition here: WebKit's page process crashed animating into a workout list taller than the screen
+      navigate(`/workouts/${workout.id}`)
     } catch (error) {
       toast({ message: errorMessage(error) })
       busy.current = false
