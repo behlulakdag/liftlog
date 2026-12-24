@@ -4373,6 +4373,17 @@ a.scoreboard-name {
   overflow: hidden;
 }
 
+.routine-item-body svg {
+  color: var(--text-muted);
+}
+
+.routine-item-start {
+  align-self: center;
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
 .routine-item-delete {
   align-self: center;
   margin-right: 4px;
