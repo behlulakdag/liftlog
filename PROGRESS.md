@@ -861,4 +861,6 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
 - **Bulunan hata:** WebKit, ekrandan uzun antrenman sayfasına geçiş animasyonuyla girerken çöküyordu. Antrenmana giden
   üç yoldan `viewTransition` kaldırıldı. Windows'taki WebKit'te görüldü, iPhone'da olup olmadığı bilinmiyor.
 - **Doğrulama:** web 653 test, tsc, lint; WebKit'te 360×800 ve 375×667, şablonla ve boş antrenmanla.
-  Gerçek telefonda denenmedi; APK henüz bu sürümle derlenmedi.
+  Gerçek telefonda denenmedi.
+- **APK 2.2** (versionCode 4): emülatörde 2.0 üstüne kuruldu, eski set duruyor; set kaydı, kilo yazma, sayaç,
+  hareket ekleme ve bitirme internetsiz çalışıyor.
