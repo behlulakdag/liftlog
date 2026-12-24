@@ -851,3 +851,14 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
 - Şablonda büyük düğme "Antrenmana başla"; Rutinler listesinde her rutinin "Başla" düğmesi var. Şablona yeniden başlamak kopya eklemiyor.
 - Ses sistemi olmayan cihazda set kaydı durmuyor.
 - Emülatörde 2.0 üstüne 2.1 kurulumu (veri korunuyor), WebKit'te 360×800 ve 375×667 denendi.
+
+### Antrenman yeniden tek liste (aynı dal)
+
+- Behlül eski düzeni istedi: bütün hareketler tek sayfada, setler ✓ ile kaydediliyor (`pages/WorkoutMode.tsx`).
+  "+ Hareket" hem üst çubukta (kaydırınca da görünür) hem listenin sonunda.
+- Üstüne eklenenler: siyah görünüm, büyük rakamlı sayaç, ekipmana göre −/+ adımı, boş ağırlıkta klavyenin kendiliğinden
+  açılması, menüden elle dinlenme. Tek hareketlik büyük ekran duruyor: hareketin ⋮ menüsü → "Büyük ekranda yap".
+- **Bulunan hata:** WebKit, ekrandan uzun antrenman sayfasına geçiş animasyonuyla girerken çöküyordu. Antrenmana giden
+  üç yoldan `viewTransition` kaldırıldı. Windows'taki WebKit'te görüldü, iPhone'da olup olmadığı bilinmiyor.
+- **Doğrulama:** web 653 test, tsc, lint; WebKit'te 360×800 ve 375×667, şablonla ve boş antrenmanla.
+  Gerçek telefonda denenmedi; APK henüz bu sürümle derlenmedi.
