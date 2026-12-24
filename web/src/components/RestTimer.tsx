@@ -90,11 +90,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       <RestClockContext.Provider value={clock}>{children}</RestClockContext.Provider>
       {endsAt !== null && (
         <div className={finished ? 'rest-timer done' : 'rest-timer'} role="timer" aria-live="polite">
-          <div className="rest-ring" style={{ '--progress': Math.min(1, progress) } as CSSProperties}>
-            <span className="num">{finished ? '✓' : formatClock(remainingSeconds)}</span>
-          </div>
+          <span className="rest-line" style={{ '--progress': Math.min(1, progress) } as CSSProperties} aria-hidden />
+          {finished ? <span className="rest-label">{t.restDone}</span> : <span className="rest-clock num">{formatClock(remainingSeconds)}</span>}
           <div className="rest-body">
-            <span className="rest-label">{finished ? t.restDone : t.restTimer}</span>
             {!finished && (
               <div className="rest-actions">
                 <button onClick={() => adjust(-STEP_SECONDS)} aria-label="-15s">
