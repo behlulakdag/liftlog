@@ -1,4 +1,5 @@
 import type { PlanEntryInput, PlanItem, RoutineExercise, RoutineInput, WorkoutSet } from '../api/types'
+import { formatLoad } from './format'
 import { groupByExercise } from './workoutLogic'
 
 // Pure logic for routines and the workout screen, kept apart from the components so it can be unit-tested.
@@ -190,4 +191,17 @@ export function validateRoutine(name: string, exercises: RoutineExercise[]): { i
     },
     errors,
   }
+}
+
+/** "80 kg × 8 · 8 · 6", with the weight repeated only where it changes: "80 kg × 8 · 85 kg × 6" */
+export function lastSetsText(item: Pick<PlanItem, 'lastSets' | 'bodyweight'>): string {
+  return item.lastSets
+    .map((set, i) => (i > 0 && item.lastSets[i - 1].weightKg === set.weightKg ? String(set.reps) : `${formatLoad(set.weightKg, item.bodyweight)} × ${set.reps}`))
+    .join(' · ')
+}
+
+/** ± on the reps: at least 1, since a set of 0 reps is not a set. */
+export function stepReps(reps: string, delta: number): string {
+  const current = Number(reps)
+  return String(Math.min(ROUTINE_MAX_REPS * 10, Math.max(1, (Number.isFinite(current) ? Math.round(current) : 0) + delta)))
 }

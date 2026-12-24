@@ -107,7 +107,14 @@ function renderDetail({ toast = () => {}, startRest = () => {}, stopRest = () =>
 }
 
 const posts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/workouts/7/sets')
-const setScreen = async () => within(await screen.findByTestId('set-screen'))
+/** From the list, where every workout opens, to its first exercise on the big screen */
+const setScreen = async () => {
+  const user = userEvent.setup()
+  const [card] = await screen.findAllByTestId(/^plan-card-/)
+  await user.click(within(card).getByRole('button', { name: /^(Options|Seçenekler):/ }))
+  await user.click(screen.getByRole('button', { name: t.bigScreen }))
+  return within(await screen.findByTestId('set-screen'))
+}
 const typeReps = async (user: ReturnType<typeof userEvent.setup>, reps: number) => {
   await user.click(within(screen.getByRole('group', { name: t.reps })).getByRole('button', { name: /type|dokun/ }))
   await user.clear(screen.getByRole('textbox', { name: t.reps }))
@@ -136,6 +143,161 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+const startsWith = (prefix: string) => (name: string) => name.startsWith(prefix)
+const benchCard = () => screen.findByTestId('plan-card-1')
+
+describe('workout list', () => {
+  it('shows the open rows exactly as lifted last time, with nothing added', async () => {
+    workoutServer()
+    renderDetail()
+    const card = await benchCard()
+    expect(within(card).getByText(t.lastTime('80 kg × 8 · 8 · 8'))).toBeInTheDocument()
+    expect(within(card).getAllByRole('button', { name: startsWith(t.weightKg) })).toHaveLength(3)
+    expect(within(card).getAllByText(t.kg(formatKg(80)))).toHaveLength(3)
+    expect(within(await screen.findByTestId('plan-card-2')).getByText(t.weightPrompt)).toBeInTheDocument()
+  })
+
+  it('logs a planned row in one request and starts the rest timer', async () => {
+    const { calls } = workoutServer()
+    const startRest = vi.fn()
+    const user = renderDetail({ startRest })
+    const card = await benchCard()
+
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
+
+    await waitFor(() => expect(within(card).queryByRole('button', { name: t.logPlannedSet(1) })).not.toBeInTheDocument())
+    expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 1, reps: 8, weightKg: 80, rpe: null }])
+    expect(startRest).toHaveBeenCalledTimes(1)
+    // The row became a normal logged set and two planned rows are left
+    expect(within(card).getByText(t.setsLeft(2))).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: t.logPlannedSet(2) })).toBeInTheDocument()
+    // The plan was refetched after the set was saved
+    expect(calls.filter((c) => c.path === '/api/v1/workouts/7/plan').length).toBeGreaterThan(1)
+  })
+
+  it('steps weight and reps without the keyboard and carries the change to later rows', async () => {
+    const { calls } = workoutServer()
+    const user = renderDetail()
+    const card = await benchCard()
+
+    await user.click(within(card).getAllByRole('button', { name: startsWith(t.weightKg) })[0])
+    await user.click(within(card).getByRole('button', { name: t.heavier(formatKg(2.5)) }))
+    await user.click(within(card).getByRole('button', { name: t.moreReps }))
+    // Reps never go below 1
+    for (let i = 0; i < 12; i++) await user.click(within(card).getByRole('button', { name: t.fewerReps }))
+    await user.click(within(card).getByRole('button', { name: t.moreReps }))
+
+    expect(within(card).getAllByText(t.kg(formatKg(82.5)))).toHaveLength(3)
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
+    await waitFor(() => expect(posts(calls)).toHaveLength(1))
+    expect(posts(calls)[0].body).toEqual({ exerciseId: 1, reps: 2, weightKg: 82.5, rpe: null })
+  })
+
+  it('opens the steppers instead of logging when a first-time lift has no weight', async () => {
+    const { calls } = workoutServer()
+    const user = renderDetail()
+    const card = await screen.findByTestId('plan-card-2')
+
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
+    expect(within(card).getByText(t.enterWeightFirst)).toBeInTheDocument()
+    expect(posts(calls)).toHaveLength(0)
+
+    // Ready to type at once, without another tap on the field
+    expect(within(card).getByRole('textbox', { name: t.weightKg })).toHaveFocus()
+    await user.keyboard('120')
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
+    await waitFor(() => expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 2, reps: 5, weightKg: 120, rpe: null }]))
+    expect(await within(card).findByText(`✓ ${t.exerciseDone}`)).toBeInTheDocument()
+  })
+
+  it('never posts the same row twice on a double tap', async () => {
+    let release: () => void = () => {}
+    const { calls, storeSet } = workoutServer({ postSet: (body) => new Promise((resolve) => (release = () => resolve(storeSet(body)))) })
+    const user = renderDetail()
+    const card = await benchCard()
+    const tick = within(card).getByRole('button', { name: t.logPlannedSet(1) })
+
+    await user.dblClick(tick)
+    await user.click(tick)
+    expect(posts(calls)).toHaveLength(1)
+    expect(tick).toBeDisabled()
+
+    release()
+    await waitFor(() => expect(within(card).getByText(t.setsLeft(2))).toBeInTheDocument())
+    expect(posts(calls)).toHaveLength(1)
+  })
+
+  it('repeats bodyweight exercises without added load', async () => {
+    const pullUps: PlanItem = { ...bench, exerciseId: 5, name: 'Pull-up', bodyweight: true, lastSets: [{ weightKg: 0, reps: 9 }] }
+    const { calls } = workoutServer({ plan: [pullUps] })
+    const user = renderDetail()
+    const card = await screen.findByTestId('plan-card-5')
+
+    expect(within(card).getAllByText(t.bodyweightOnly)).toHaveLength(3)
+    await user.click(within(card).getAllByRole('button', { name: startsWith(t.addedWeightKg) })[0])
+    await user.click(within(card).getByRole('button', { name: t.heavier(formatKg(2.5)) }))
+    expect(within(card).getAllByText(t.bodyweightPlus(formatKg(2.5)))).toHaveLength(3)
+
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
+    await waitFor(() => expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 5, reps: 9, weightKg: 2.5, rpe: null }]))
+  })
+
+  it('lets a planned exercise get one more set than planned', async () => {
+    const { calls } = workoutServer({ plan: [deadlift] })
+    const user = renderDetail()
+    await user.click(await screen.findByRole('button', { name: `${t.moreSets}: Deadlift` }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual([{ exerciseId: 2, sets: 2, targetReps: 5 }]))
+    expect(await screen.findByRole('button', { name: t.logPlannedSet(2) })).toBeInTheDocument()
+  })
+
+  it('puts a picked exercise under the chosen card', async () => {
+    const { calls } = workoutServer()
+    const user = renderDetail()
+    await benchCard()
+    await user.click(screen.getByRole('button', { name: t.exerciseMenu('Bench Press') }))
+    await user.click(screen.getByRole('button', { name: t.addExerciseBelow }))
+    await user.click(await screen.findByRole('button', { name: 'Squat' }))
+    await user.click(screen.getByTestId('add-selected'))
+    await waitFor(() => expect(screen.getAllByTestId(/^plan-card-/).map((c) => c.dataset.testid)).toEqual(['plan-card-1', 'plan-card-5', 'plan-card-2']))
+    // Never done before, so it gets as many sets as the exercise above it
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toContainEqual({ exerciseId: 5, sets: 3, targetReps: null }))
+  })
+
+  it('adds an exercise at any time from the button at the top', async () => {
+    workoutServer()
+    const user = renderDetail()
+    await benchCard()
+    await user.click(screen.getByTestId('add-exercise-top'))
+    await user.click(await screen.findByRole('button', { name: 'Squat' }))
+    await user.click(screen.getByTestId('add-selected'))
+    await waitFor(() => expect(screen.getAllByTestId(/^plan-card-/).map((c) => c.dataset.testid)).toEqual(['plan-card-1', 'plan-card-2', 'plan-card-5']))
+  })
+
+  it('keeps every set with its own weight in sight', async () => {
+    workoutServer()
+    const user = renderDetail()
+    const card = await benchCard()
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(1) }))
+    await within(card).findByTestId('saved-set')
+    await user.click(within(card).getAllByRole('button', { name: startsWith(t.weightKg) })[0])
+    const weight = within(card).getByRole('textbox', { name: t.weightKg })
+    await user.clear(weight)
+    await user.type(weight, '100')
+    await user.click(within(card).getByRole('button', { name: t.logPlannedSet(2) }))
+    await waitFor(() => expect(within(card).getAllByTestId('saved-set').map((row) => row.textContent)).toEqual([`1${t.kg(formatKg(80))} × 8`, `2${t.kg(formatKg(100))} × 8`]))
+  })
+
+  it('starts a rest by hand from the menu', async () => {
+    workoutServer()
+    const startRest = vi.fn()
+    const user = renderDetail({ startRest })
+    await benchCard()
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    await user.click(screen.getByRole('button', { name: t.startRest }))
+    expect(startRest).toHaveBeenCalledOnce()
+  })
 })
 
 describe('set screen', () => {
@@ -412,6 +574,7 @@ describe('set screen', () => {
 
 describe('exercise list', () => {
   const openList = async (user: ReturnType<typeof userEvent.setup>) => {
+    if (!screen.queryByTestId('set-screen')) await setScreen()
     await user.click(await screen.findByTestId('open-list'))
     return within(screen.getByRole('dialog', { name: t.exerciseListTitle }))
   }
@@ -470,6 +633,7 @@ describe('equipment', () => {
   it('counts the pins with the plate weight of this gym, and remembers it', async () => {
     workoutServer({ plan: [{ ...bench, exerciseId: 8, name: 'Lat Pulldown', lastSets: [{ weightKg: 35, reps: 10 }] }] })
     const user = renderDetail()
+    await setScreen()
     await user.click(await screen.findByRole('button', { name: t.pinAt(7) }))
     await user.click(screen.getByRole('button', { name: t.kg(formatKg(7)) }))
     await user.click(within(screen.getByRole('dialog', { name: t.gearTitle })).getByRole('button', { name: t.recapDone }))
@@ -486,14 +650,14 @@ describe('starting and finishing', () => {
     await user.click(screen.getByTestId('add-exercise'))
     await user.click(await screen.findByRole('button', { name: 'Squat' }))
     await user.click(screen.getByTestId('add-selected'))
-    expect(await screen.findByRole('heading', { name: 'Squat' })).toBeInTheDocument()
+    expect(await screen.findByTestId('plan-card-5')).toBeInTheDocument()
   })
 
   it('opens an old workout on its overview, from where an exercise can be opened again', async () => {
     workoutServer({ date: '2026-10-12' })
     const user = renderDetail()
     await user.click(await screen.findByTestId('overview-2'))
-    expect(screen.getByRole('heading', { name: 'Deadlift' })).toBeInTheDocument()
+    expect(screen.getByTestId('plan-card-2')).toBeInTheDocument()
     await user.click(screen.getByTestId('finish-workout'))
     expect(screen.getByTestId('workout-overview')).toBeInTheDocument()
   })
@@ -582,8 +746,7 @@ describe('deleting asks first', () => {
   }
   const deletes = (calls: { method: string }[]) => calls.filter((c) => c.method === 'DELETE')
   const openEditor = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(await screen.findByTestId('overview-1'))
-    await user.click(screen.getByTestId('edit-set'))
+    await user.click(await screen.findByTestId('saved-set'))
     return screen.getByRole('dialog', { name: t.editSet })
   }
 
@@ -616,7 +779,7 @@ describe('deleting asks first', () => {
   it('deleting the workout from the menu needs the confirm', async () => {
     const { calls } = oneSetWorkout()
     const user = renderDetail()
-    await screen.findByTestId('workout-overview')
+    await screen.findByTestId('saved-set')
 
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     await user.click(screen.getByRole('button', { name: t.deleteWorkout }))
