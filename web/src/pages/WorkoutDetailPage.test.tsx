@@ -104,7 +104,12 @@ function renderDetail({ toast = () => {}, startRest = () => {}, stopRest = () =>
 
 const posts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/workouts/7/sets')
 const setScreen = async () => within(await screen.findByTestId('set-screen'))
-const repsButton = (reps: number) => screen.getByRole('button', { name: t.writeReps(reps) })
+const repsButton = (reps: number) => screen.getByRole('button', { name: t.repsCount(reps) })
+/** Chooses the reps, then saves the set */
+const logSet = async (user: ReturnType<typeof userEvent.setup>, reps: number) => {
+  await user.click(repsButton(reps))
+  await user.click(screen.getByTestId('save-set'))
+}
 /** Bodies of the corrections sent for the first stored set */
 const puts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((c) => c.method === 'PUT' && c.path === '/api/v1/sets/100').map((c) => c.body)
 
@@ -134,31 +139,64 @@ describe('set screen', () => {
     expect(screenNow.getAllByTestId('open-set')).toHaveLength(3)
     expect(screenNow.getByText(t.repsQuestion(1))).toBeInTheDocument()
     expect(repsButton(8)).toHaveClass('expected')
-    expect(repsButton(8)).not.toHaveClass('written')
+    // The button says what it is going to write
+    expect(screenNow.getByTestId('save-set')).toHaveTextContent(`${t.saveSet(1)}${t.kg(formatKg(80))} × 8`)
     expect(screenNow.getByTestId('open-list')).toHaveTextContent('Deadlift')
   })
 
-  it('writes a set with one tap, starts the rest timer and moves to the next set', async () => {
+  it('writes a set with the save button, starts the rest timer and moves to the next set', async () => {
     const { calls } = workoutServer()
     const startRest = vi.fn()
     const user = renderDetail({ startRest })
     await setScreen()
 
-    await user.click(repsButton(8))
+    await logSet(user, 8)
 
     expect(await screen.findByText(t.repsQuestion(2))).toBeInTheDocument()
     expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 1, reps: 8, weightKg: 80, rpe: null }])
     expect(startRest).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: t.setSlot(1, 8) })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.setSlotDone(1, t.kg(formatKg(80)), 8) })).toBeInTheDocument()
     // The plan was refetched after the set was saved
     expect(calls.filter((c) => c.path === '/api/v1/workouts/7/plan').length).toBeGreaterThan(1)
+  })
+
+  it('only chooses reps on a number, and writes nothing until the set is saved', async () => {
+    const { calls } = workoutServer()
+    const user = renderDetail()
+    await setScreen()
+    await user.click(repsButton(6))
+    expect(screen.getByTestId('save-set')).toHaveTextContent(`${t.kg(formatKg(80))} × 6`)
+    expect(posts(calls)).toHaveLength(0)
+  })
+
+  it('shows on every finished set the weight it was done with', async () => {
+    workoutServer()
+    const user = renderDetail()
+    await setScreen()
+    await logSet(user, 8)
+    await screen.findByText(t.repsQuestion(2))
+    await user.click(screen.getByRole('button', { name: t.heavier(formatKg(2.5)) }))
+    await logSet(user, 7)
+    await screen.findByText(t.repsQuestion(3))
+    expect(screen.getAllByTestId('saved-set').map((set) => set.textContent)).toEqual(['80 kg× 8', `${formatKg(82.5)} kg× 7`])
+  })
+
+  it('starts a rest by hand, without saving a set first', async () => {
+    const { calls } = workoutServer()
+    const startRest = vi.fn()
+    const user = renderDetail({ startRest })
+    await setScreen()
+    expect(screen.getByTestId('start-rest')).toHaveTextContent('1:30')
+    await user.click(screen.getByTestId('start-rest'))
+    expect(startRest).toHaveBeenCalledOnce()
+    expect(posts(calls)).toHaveLength(0)
   })
 
   it('takes a set back with Undo', async () => {
     const { calls } = workoutServer()
     const user = renderDetail()
     await setScreen()
-    await user.click(repsButton(7))
+    await logSet(user, 7)
     expect(await screen.findByText(t.repsWritten(7))).toBeInTheDocument()
 
     await user.click(screen.getByTestId('undo-set'))
@@ -174,7 +212,7 @@ describe('set screen', () => {
     const toast = vi.fn<ShowToast>(() => dismiss)
     const user = renderDetail({ toast })
     await setScreen()
-    await user.click(repsButton(8))
+    await logSet(user, 8)
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: t.newPr('Bench Press') })))
 
     await user.click(await screen.findByTestId('undo-set'))
@@ -188,9 +226,9 @@ describe('set screen', () => {
     await setScreen()
 
     await user.click(screen.getByRole('button', { name: t.heavier(formatKg(2.5)) }))
-    await user.click(repsButton(8))
+    await logSet(user, 8)
     await screen.findByText(t.repsQuestion(2))
-    await user.click(repsButton(7))
+    await logSet(user, 7)
     await screen.findByText(t.repsQuestion(3))
 
     expect(posts(calls).map((c) => c.body)).toEqual([
@@ -204,15 +242,14 @@ describe('set screen', () => {
     const user = renderDetail()
     await setScreen()
 
-    await user.click(repsButton(5))
+    await logSet(user, 5)
     expect(screen.getByRole('alert')).toHaveTextContent(t.enterWeightFirst)
     expect(posts(calls)).toHaveLength(0)
 
-    await user.click(screen.getByRole('button', { name: t.typeWeight(t.emptyWeight) }))
-    // The keyboard needs the room: the numbers below are gone while typing
-    expect(screen.queryByRole('button', { name: t.writeReps(5) })).not.toBeInTheDocument()
+    // Saving opened the keyboard on the weight by itself. The keyboard needs the room: the numbers below are gone while typing
+    expect(screen.queryByRole('button', { name: t.repsCount(5) })).not.toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: t.weightKg }), '122,5{Enter}')
-    await user.click(repsButton(5))
+    await logSet(user, 5)
 
     await waitFor(() => expect(posts(calls).map((c) => c.body)).toEqual([{ exerciseId: 2, reps: 5, weightKg: 122.5, rpe: null }]))
   })
@@ -238,8 +275,8 @@ describe('set screen', () => {
     const user = renderDetail()
     await setScreen()
 
-    await user.dblClick(repsButton(8))
-    await user.click(repsButton(9))
+    await user.dblClick(screen.getByTestId('save-set'))
+    await logSet(user, 9)
     expect(posts(calls)).toHaveLength(1)
     expect(repsButton(8)).toBeDisabled()
 
@@ -253,7 +290,7 @@ describe('set screen', () => {
     workoutServer({ postSet: () => jsonResponse(500, {}) })
     const user = renderDetail({ toast })
     await setScreen()
-    await user.click(repsButton(8))
+    await logSet(user, 8)
     await waitFor(() => expect(toast).toHaveBeenCalled())
     await waitFor(() => expect(repsButton(8)).toBeEnabled())
     expect(screen.getByText(t.repsQuestion(1))).toBeInTheDocument()
@@ -264,12 +301,12 @@ describe('set screen', () => {
     const { calls } = workoutServer()
     const user = renderDetail()
     await setScreen()
-    await user.click(repsButton(8))
-    await user.click(await screen.findByRole('button', { name: t.setSlot(1, 8) }))
+    await logSet(user, 8)
+    await user.click(await screen.findByRole('button', { name: t.setSlotDone(1, t.kg(formatKg(80)), 8) }))
     expect(screen.getByText(t.fixQuestion(1))).toBeInTheDocument()
-    expect(repsButton(8)).toHaveClass('written')
+    expect(repsButton(8)).toHaveAttribute('aria-pressed', 'true')
 
-    await user.click(repsButton(6))
+    await logSet(user, 6)
 
     expect(await screen.findByText(t.repsQuestion(2))).toBeInTheDocument()
     expect(puts(calls)).toEqual([{ exerciseId: 1, reps: 6, weightKg: 80, rpe: null }])
@@ -279,8 +316,8 @@ describe('set screen', () => {
     const { calls } = workoutServer()
     const user = renderDetail()
     await setScreen()
-    await user.click(repsButton(8))
-    await user.click(await screen.findByRole('button', { name: t.setSlot(1, 8) }))
+    await logSet(user, 8)
+    await user.click(await screen.findByRole('button', { name: t.setSlotDone(1, t.kg(formatKg(80)), 8) }))
     const heavier = screen.getByRole('button', { name: t.heavier(formatKg(2.5)) })
     await user.click(heavier)
     await user.click(heavier)
@@ -297,10 +334,10 @@ describe('set screen', () => {
     expect(now.getByText(t.bodyWord)).toBeInTheDocument()
     expect(now.getByText(t.noAddedWeight)).toBeInTheDocument()
 
-    await user.click(repsButton(9))
+    await logSet(user, 9)
     await screen.findByText(t.repsQuestion(2))
     await user.click(screen.getByRole('button', { name: t.heavier(formatKg(2.5)) }))
-    await user.click(repsButton(9))
+    await logSet(user, 9)
     await waitFor(() => expect(posts(calls).map((c) => (c.body as { weightKg: number }).weightKg)).toEqual([0, 2.5]))
   })
 
@@ -326,7 +363,7 @@ describe('set screen', () => {
     const user = renderDetail()
     await user.click(await screen.findByRole('button', { name: `${t.moreSets}: Deadlift` }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual([{ exerciseId: 2, sets: 2, targetReps: 5 }]))
-    expect(await screen.findByRole('button', { name: t.setSlot(2, null) })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: t.setSlotOpen(2) })).toBeInTheDocument()
   })
 
   it('goes on to the next exercise, and to the overview after the last set', async () => {
@@ -335,10 +372,10 @@ describe('set screen', () => {
     const { calls } = workoutServer({ plan: [{ ...bench, plannedSets: 1 }, { ...deadlift, lastSets: [{ weightKg: 120, reps: 5 }] }] })
     const user = renderDetail({ stopRest, toast })
     await setScreen()
-    await user.click(repsButton(8))
+    await logSet(user, 8)
     expect(await screen.findByRole('heading', { name: 'Deadlift' })).toBeInTheDocument()
     expect(screen.getByTestId('open-list')).toHaveTextContent(t.lastExercise)
-    await user.click(repsButton(6))
+    await logSet(user, 6)
 
     expect(await screen.findByRole('heading', { name: t.headlineReps('Deadlift', 1) })).toBeInTheDocument()
     // Nothing left to rest for
@@ -397,7 +434,7 @@ describe('exercise list', () => {
     const { calls } = workoutServer()
     const user = renderDetail()
     await setScreen()
-    await user.click(repsButton(8))
+    await logSet(user, 8)
     await screen.findByText(t.repsQuestion(2))
     const list = await openList(user)
     await user.click(list.getByRole('button', { name: t.exerciseMenu('Bench Press') }))
@@ -588,7 +625,7 @@ describe('save as routine', () => {
     const toast = vi.fn<ShowToast>()
     const user = renderDetail({ toast })
     await setScreen()
-    await user.click(repsButton(8))
+    await logSet(user, 8)
     await screen.findByText(t.repsQuestion(2))
     await user.click(screen.getByTestId('finish-workout'))
 

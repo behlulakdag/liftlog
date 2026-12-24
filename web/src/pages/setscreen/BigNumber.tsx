@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import { useHoldToRepeat } from '../../components/useHoldToRepeat'
 import { sanitizeDecimal } from '../../lib/validation'
 
@@ -21,10 +21,12 @@ interface BigNumberProps {
   /** Keeps only what may be typed; a decimal number by default */
   clean?: (text: string) => string
   error?: string | null
+  /** The button that opens the keyboard, so "enter the weight first" can press it for the user */
+  typeButton?: Ref<HTMLButtonElement>
 }
 
 /** The loudest thing on the screen: − and + for small steps (hold to run), a tap on the number to type it. */
-export function BigNumber({ value, text, unit, label, typeLabel, minusLabel, plusLabel, minusDisabled, onMinus, onPlus, onType, onTypingChange, clean = sanitizeDecimal, error }: BigNumberProps) {
+export function BigNumber({ value, text, unit, label, typeLabel, minusLabel, plusLabel, minusDisabled, onMinus, onPlus, onType, onTypingChange, clean = sanitizeDecimal, error, typeButton }: BigNumberProps) {
   // null: not typing. Kept apart from the value, so a half-typed "82." or an emptied field never becomes a weight
   const [draft, setDraft] = useState<string | null>(null)
   const cancelled = useRef(false)
@@ -49,7 +51,7 @@ export function BigNumber({ value, text, unit, label, typeLabel, minusLabel, plu
         −
       </button>
       {draft === null ? (
-        <button type="button" className="big-number-value" data-length={sizeOf(shown)} onClick={startTyping} aria-label={typeLabel}>
+        <button ref={typeButton} type="button" className="big-number-value" data-length={sizeOf(shown)} onClick={startTyping} aria-label={typeLabel}>
           {shown}
           {unit && <small> {unit}</small>}
         </button>

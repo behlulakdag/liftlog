@@ -464,48 +464,64 @@ input.big-number-value {
   font: 600 24px/1 var(--font-display);
 }
 
-.set-columns small {
-  display: block;
-  height: 14px;
-  color: var(--text-muted);
-  font: 500 13px/14px var(--font-text);
-}
-
 .set-columns-label {
-  align-self: start;
-  padding-top: 5px;
+  align-self: center;
   font: 400 15px/1.2 var(--font-text);
   text-align: left;
 }
 
-.last-reps {
-  min-height: 38px;
+.last-set {
+  padding-bottom: 6px;
+  font: 500 15px/18px var(--font-text);
+  white-space: nowrap;
 }
 
+.set-columns-label:not(.today) {
+  padding-bottom: 6px;
+}
+
+/* One card per set: a finished one is a filled plate with its own load, the current one has the bright line */
 .set-slot {
-  height: 50px;
-  font: 700 28px/1 var(--font-display);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 54px;
+  margin-right: 6px;
+  border: 1px dashed var(--outline);
+  border-radius: 12px;
+  color: var(--text-muted);
+  font: 500 15px/1 var(--font-text);
 }
 
-.set-slot > span {
-  display: block;
-  width: 28px;
-  margin: 0 auto;
-  padding-bottom: 4px;
-  border-bottom: 3px solid var(--outline);
+.set-slot strong {
+  color: var(--text);
+  font: 700 23px/1 var(--font-display);
 }
 
-.set-slot.written > span,
-.set-slot.add > span {
-  border-color: transparent;
+.set-slot small {
+  color: var(--text-muted);
+  font: 500 12px/1 var(--font-text);
 }
 
-.set-slot.current > span {
-  border-color: var(--text);
+.set-slot.written {
+  border: 1px solid transparent;
+  background: var(--surface-high);
+}
+
+.set-slot.written span {
+  color: var(--text);
+}
+
+.set-slot.current {
+  border: 2px solid var(--text);
+  color: var(--text);
 }
 
 .set-slot.add {
-  color: var(--text-muted);
+  border-color: transparent;
+  font-size: 26px;
 }
 
 .set-question {
@@ -552,14 +568,14 @@ input.big-number-value {
   font: 700 32px/1 var(--font-display);
 }
 
-/* Last time's number: a line around it, since a filled one looks already chosen */
+/* Last time's number keeps a line around it when another one is chosen */
 .reps-btn.expected {
-  box-shadow: inset 0 0 0 2px var(--text);
+  box-shadow: inset 0 0 0 2px var(--outline);
 }
 
-.reps-btn.written {
-  background: var(--primary);
-  color: var(--on-primary);
+.reps-btn.chosen {
+  background: var(--surface-highest);
+  box-shadow: inset 0 0 0 3px var(--text);
 }
 
 .reps-shift {
@@ -569,6 +585,36 @@ input.big-number-value {
 
 .reps-shift:disabled {
   opacity: 0.3;
+}
+
+/* The one filled button of the screen: which set, and exactly what will be written */
+.save-set {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 62px;
+  margin-top: 10px;
+  padding: 0 20px;
+  border-radius: var(--radius-l);
+  font: 700 25px/1 var(--font-display);
+}
+
+.save-set small {
+  font: 600 18px/1 var(--font-text);
+}
+
+.rest-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-high);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .next-exercise {
@@ -600,7 +646,16 @@ input.big-number-value {
   }
 
   .stage {
-    min-height: 120px;
+    min-height: 84px;
+  }
+
+  .save-set {
+    min-height: 54px;
+    margin-top: 6px;
+  }
+
+  .set-slot {
+    height: 48px;
   }
 
   .next-exercise,

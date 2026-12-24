@@ -4,7 +4,8 @@ import { useRestClock, useRestTimer } from '../../components/contexts'
 import { keepsKeyboard } from '../../components/keyboard'
 import { useWakeLock } from '../../components/useWakeLock'
 import { formatDuration, isCardioExercise } from '../../lib/cardio'
-import { formatKg, formatShortDate } from '../../lib/format'
+import { unlockAudio } from '../../lib/feedback'
+import { formatKg, formatLoad, formatShortDate } from '../../lib/format'
 import { t } from '../../lib/i18n'
 import { gearOf, nextWeight, saveGear, type Gear } from '../../lib/plates'
 import { buildCards, cascadeEdit, withRowCount, type RowValues, type WorkoutCard } from '../../lib/routineLogic'
@@ -25,7 +26,7 @@ const UNDO_MS = 6000
 const PEEK_MS = 2500
 /** A corrected weight is saved once − and + have been quiet this long */
 const SETTLE_MS = 700
-const FEWEST_COLUMNS = 6
+const FEWEST_COLUMNS = 4
 
 export interface SetScreenProps {
   plan: PlanItem[]
@@ -54,7 +55,7 @@ interface Focus {
   setId: number | null
 }
 
-/** One exercise and one question at a time: how many reps. A tap on the number writes the set and moves on. */
+/** One exercise and one set at a time: weight, reps, and a button that says what it will save. */
 export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, onUndo, onEditSet, onPlanChange, onAdd, onRemove, onFinish, onBack }: SetScreenProps) {
   const [edits, setEdits] = useState<Record<string, RowValues>>({})
   const [focus, setFocus] = useState<Focus | null>(startAt === null ? null : { exerciseId: startAt, setId: null })
@@ -63,6 +64,9 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
   const busy = useRef(false)
   const [undo, setUndo] = useState<{ set: WorkoutSet; text: string } | null>(null)
   const [needsWeight, setNeedsWeight] = useState(false)
+  const typeButton = useRef<HTMLButtonElement>(null)
+  /** Reps tapped but not saved yet, for one set only */
+  const [pickedReps, setPickedReps] = useState<{ setKey: string; reps: number } | null>(null)
   const [typing, setTyping] = useState(false)
   const [peeking, setPeeking] = useState(false)
   const [sheet, setSheet] = useState<'list' | 'gear' | null>(null)
@@ -99,6 +103,9 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
   const gear = gearChoice[item.exerciseId] ?? gearOf(exercise)
   const weight = written ? (correction.weightOf(written) ?? String(written.weightKg)) : (row?.weight ?? '')
   const kg = weight === '' ? null : Number(weight)
+  const expectedReps = written ? (item.lastSets[setIndex]?.reps ?? null) : Number(row?.reps) || null
+  const setKey = `${item.exerciseId}:${written?.id ?? `open${setIndex}`}`
+  const reps = pickedReps?.setKey === setKey ? pickedReps.reps : (written?.reps ?? expectedReps)
   const following = nextOpen(cards, card, isOpen)
   const resting = rest.secondsLeft !== null
 
@@ -140,8 +147,14 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
       goTo(lastOfExercise ? following!.item.exerciseId : item.exerciseId)
     })
 
-  const writeReps = (reps: number) => {
-    if (kg === null) return setNeedsWeight(true)
+  const saveSet = () => {
+    if (reps === null) return
+    if (kg === null) {
+      setNeedsWeight(true)
+      // Inside the tap, or iOS would not open the keyboard
+      typeButton.current?.click()
+      return
+    }
     if (!written) return void log({ exerciseId: item.exerciseId, reps, weightKg: kg, rpe: null }, String(reps), rows.length === 1)
     void exclusively(async () => {
       correction.forget()
@@ -232,6 +245,7 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
             onType={(text) => changeWeight(sanitizeDecimal(text))}
             onTypingChange={setTyping}
             error={needsWeight ? t.enterWeightFirst : null}
+            typeButton={typeButton}
           />
           {gear.kind === 'body' ? (
             <p className="load-text">{loadText(kg, gear, item.name)}</p>
@@ -264,16 +278,27 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
                 ) : resting && peeking ? (
                   <span className="muted num">{formatClock(rest.secondsLeft!)}</span>
                 ) : (
-                  rest.justEnded && <span role="status">{t.restDone}</span>
+                  <RestStart
+                    justEnded={rest.justEnded}
+                    seconds={rest.length}
+                    onStart={() => {
+                      unlockAudio() // inside a tap, so iOS allows the beep at the end
+                      restTimer.start()
+                    }}
+                  />
                 )}
               </div>
               <RepsStrip
-                key={`${item.exerciseId}:${written?.id ?? `open${setIndex}`}`}
-                expected={written ? (item.lastSets[setIndex]?.reps ?? null) : Number(row?.reps) || null}
-                written={written?.reps ?? null}
+                key={setKey}
+                expected={expectedReps}
+                chosen={reps}
                 disabled={saving}
-                onWrite={writeReps}
+                onChoose={(next) => setPickedReps({ setKey, reps: next })}
               />
+              <button type="button" className="btn btn-primary save-set" onClick={saveSet} disabled={saving || reps === null} data-testid="save-set">
+                <span>{written ? t.saveFix : t.saveSet(setIndex + 1)}</span>
+                <small className="num">{reps === null ? t.chooseReps : kg === null ? t.enterWeightFirst : `${formatLoad(kg, item.bodyweight)} × ${reps}`}</small>
+              </button>
             </>
           )}
         </>
@@ -418,6 +443,20 @@ function RestCountdown({ seconds, onAdjust, onSkip }: { seconds: number; onAdjus
   )
 }
 
+/** Resting is also possible without saving a set first, and shows beforehand how long it will be. */
+function RestStart({ justEnded, seconds, onStart }: { justEnded: boolean; seconds: number; onStart: () => void }) {
+  if (justEnded) return <span role="status">{t.restDone}</span>
+  return (
+    <button type="button" className="rest-start" onClick={onStart} data-testid="start-rest">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+        <circle cx="12" cy="14" r="8" />
+        <path d="M12 14V9.5M9.5 2.5h5" />
+      </svg>
+      {t.restTimer} <span className="num">{formatClock(seconds)}</span>
+    </button>
+  )
+}
+
 function UndoLine({ text, disabled, onUndo }: { text: string; disabled: boolean; onUndo: () => void }) {
   return (
     <span className="undo-line" role="status">
@@ -437,26 +476,30 @@ interface SetColumnsProps {
   onAddSet: () => void
 }
 
-/** Last time above today, set under set, so every number has its own comparison right over it. */
+/** What each set was done with, one card per set; last time's sets stand right above them. */
 function SetColumns({ card: { item, logged, rows }, current, onPick, onAddSet }: SetColumnsProps) {
   const total = logged.length + rows.length
   const columns = Math.max(FEWEST_COLUMNS, item.lastSets.length, total + 1)
-  const usualKg = item.lastSets[0]?.weightKg ?? logged[0]?.weightKg
-  const otherKg = (weightKg: number) => (weightKg === usualKg ? '' : formatKg(weightKg))
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // With many sets the current one may sit outside the strip; one earlier card stays in view
+    const slots = strip.current?.querySelectorAll<HTMLElement>('.set-slot')
+    const before = slots?.[Math.max(0, current - 1)]
+    if (strip.current && before) strip.current.scrollLeft = before.offsetLeft - (slots[0]?.offsetLeft ?? 0)
+  }, [current])
   return (
-    <div className="set-columns" style={{ gridTemplateColumns: `58px repeat(${columns}, minmax(38px, 1fr))` }}>
+    <div className="set-columns" ref={strip} style={{ gridTemplateColumns: `52px repeat(${columns}, minmax(62px, 1fr))` }}>
       {item.lastSets.length > 0 && (
         <>
           <span className="set-columns-label muted">{item.lastDate ? formatShortDate(item.lastDate) : ''}</span>
           {Array.from({ length: columns }, (_, i) => (
-            <span key={i} className="last-reps muted">
-              {item.lastSets[i]?.reps}
-              <small>{item.lastSets[i] && otherKg(item.lastSets[i].weightKg)}</small>
+            <span key={i} className="last-set muted num">
+              {item.lastSets[i] && `${shortLoad(item.lastSets[i].weightKg, item.bodyweight)}×${item.lastSets[i].reps}`}
             </span>
           ))}
         </>
       )}
-      <span className="set-columns-label">{t.todayWord}</span>
+      <span className="set-columns-label today">{t.todayWord}</span>
       {Array.from({ length: total }, (_, i) => {
         const set = logged[i] as WorkoutSet | undefined
         return (
@@ -466,12 +509,21 @@ function SetColumns({ card: { item, logged, rows }, current, onPick, onAddSet }:
             {...keepsKeyboard}
             className={['set-slot', i === current && 'current', set && 'written'].filter(Boolean).join(' ')}
             onClick={() => onPick(set)}
-            aria-label={t.setSlot(i + 1, set?.reps ?? null)}
+            aria-label={set ? t.setSlotDone(i + 1, formatLoad(set.weightKg, item.bodyweight), set.reps) : t.setSlotOpen(i + 1)}
             aria-current={i === current || undefined}
             data-testid={set ? 'saved-set' : 'open-set'}
           >
-            <span>{set?.reps ?? '\u00a0'}</span>
-            <small>{set && otherKg(set.weightKg)}</small>
+            {set ? (
+              <>
+                <strong>
+                  {shortLoad(set.weightKg, item.bodyweight)}
+                  {set.weightKg > 0 && <small> kg</small>}
+                </strong>
+                <span>× {set.reps}</span>
+              </>
+            ) : (
+              <span>{t.setNumber(i + 1)}</span>
+            )}
           </button>
         )
       })}
@@ -481,3 +533,6 @@ function SetColumns({ card: { item, logged, rows }, current, onPick, onAddSet }:
     </div>
   )
 }
+
+/** A weight that fits a card: "80", "+10" on a belt, or the word for no added weight. */
+const shortLoad = (weightKg: number, bodyweight: boolean) => (!bodyweight ? formatKg(weightKg) : weightKg === 0 ? t.bodyWord : `+${formatKg(weightKg)}`)

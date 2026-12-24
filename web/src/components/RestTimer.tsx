@@ -81,8 +81,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => ({ start, stop }), [start, stop])
   const running = endsAt !== null && !finished
   const clock = useMemo(
-    () => ({ secondsLeft: running ? remainingSeconds : null, justEnded: finished, adjust }),
-    [running, remainingSeconds, finished, adjust],
+    () => ({ secondsLeft: running ? remainingSeconds : null, length: total, justEnded: finished, adjust }),
+    [running, remainingSeconds, total, finished, adjust],
   )
 
   return (

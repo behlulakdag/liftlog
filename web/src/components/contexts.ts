@@ -27,12 +27,14 @@ export const useRestTimer = () => useContext(RestTimerContext)
 export interface RestClock {
   /** Whole seconds left; null when nobody is resting (or the rest has just ended) */
   secondsLeft: number | null
+  /** How long a rest lasts: the user's own choice, remembered from −15 and +15 */
+  length: number
   /** The rest ran out a moment ago */
   justEnded: boolean
   adjust: (deltaSeconds: number) => void
 }
 
-export const RestClockContext = createContext<RestClock>({ secondsLeft: null, justEnded: false, adjust: () => {} })
+export const RestClockContext = createContext<RestClock>({ secondsLeft: null, length: 90, justEnded: false, adjust: () => {} })
 export const useRestClock = () => useContext(RestClockContext)
 
 export interface ConfirmOptions {
