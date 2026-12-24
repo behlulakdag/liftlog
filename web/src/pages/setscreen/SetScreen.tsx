@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Exercise, PlanItem, SetInput, WorkoutSet } from '../../api/types'
 import { useRestClock, useRestTimer } from '../../components/contexts'
 import { keepsKeyboard } from '../../components/keyboard'
 import { useWakeLock } from '../../components/useWakeLock'
 import { formatDuration, isCardioExercise } from '../../lib/cardio'
 import { unlockAudio } from '../../lib/feedback'
-import { formatKg, formatLoad, formatShortDate } from '../../lib/format'
+import { formatKg, formatLoad } from '../../lib/format'
 import { t } from '../../lib/i18n'
 import { gearOf, nextWeight, saveGear, type Gear } from '../../lib/plates'
 import { buildCards, cascadeEdit, withRowCount, type RowValues, type WorkoutCard } from '../../lib/routineLogic'
@@ -15,18 +15,15 @@ import { BigNumber } from './BigNumber'
 import { CardioPanel } from './CardioPanel'
 import { ExerciseListSheet } from './ExerciseListSheet'
 import { GearSheet } from './GearSheet'
-import { RepsStrip } from './RepsStrip'
 import { loadText } from './loadText'
 import { Stage } from './Stage'
 
 const REST_STEP_SECONDS = 15
-/** How long "8 logged, Undo" stays */
+/** How long "Undo" stays once nobody is resting */
 const UNDO_MS = 6000
-/** Changing the weight during a rest shows the plates for a moment instead of the countdown */
-const PEEK_MS = 2500
 /** A corrected weight is saved once − and + have been quiet this long */
 const SETTLE_MS = 700
-const FEWEST_COLUMNS = 4
+const MOST_REPS = 999
 
 export interface SetScreenProps {
   plan: PlanItem[]
@@ -55,20 +52,23 @@ interface Focus {
   setId: number | null
 }
 
-/** One exercise and one set at a time: weight, reps, and a button that says what it will save. */
+/**
+ * One thing at a time: while lifting the weight, the reps and a save button; while resting only the clock and what
+ * comes next. Both together put some twenty numbers on one screen.
+ */
 export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, onUndo, onEditSet, onPlanChange, onAdd, onRemove, onFinish, onBack }: SetScreenProps) {
   const [edits, setEdits] = useState<Record<string, RowValues>>({})
   const [focus, setFocus] = useState<Focus | null>(startAt === null ? null : { exerciseId: startAt, setId: null })
   const [saving, setSaving] = useState(false)
   // State lands after the next render; the ref stops a fast double tap from writing the set twice
   const busy = useRef(false)
-  const [undo, setUndo] = useState<{ set: WorkoutSet; text: string } | null>(null)
+  const [undo, setUndo] = useState<WorkoutSet | null>(null)
   const [needsWeight, setNeedsWeight] = useState(false)
-  const typeButton = useRef<HTMLButtonElement>(null)
+  const typeWeight = useRef<HTMLButtonElement>(null)
+  const typeReps = useRef<HTMLButtonElement>(null)
   /** Reps tapped but not saved yet, for one set only */
   const [pickedReps, setPickedReps] = useState<{ setKey: string; reps: number } | null>(null)
-  const [typing, setTyping] = useState(false)
-  const [peeking, setPeeking] = useState(false)
+  const [typing, setTyping] = useState<'weight' | 'reps' | 'cardio' | false>(false)
   const [sheet, setSheet] = useState<'list' | 'gear' | null>(null)
   const [gearChoice, setGearChoice] = useState<Record<number, Gear>>({})
   const rest = useRestClock()
@@ -76,11 +76,13 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
   const correction = useCorrection(onCorrect)
   useWakeLock()
 
+  const resting = rest.secondsLeft !== null
   useEffect(() => {
-    if (!undo) return
+    // The rest screen has room for it, so there it stays for the whole rest
+    if (!undo || resting) return
     const timer = setTimeout(() => setUndo(null), UNDO_MS)
     return () => clearTimeout(timer)
-  }, [undo])
+  }, [undo, resting])
 
   const cards = buildCards(plan, sets, edits)
   const isCardio = (exerciseId: number) => {
@@ -107,7 +109,6 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
   const setKey = `${item.exerciseId}:${written?.id ?? `open${setIndex}`}`
   const reps = pickedReps?.setKey === setKey ? pickedReps.reps : (written?.reps ?? expectedReps)
   const following = nextOpen(cards, card, isOpen)
-  const resting = rest.secondsLeft !== null
 
   const goTo = (exerciseId: number, setId: number | null = null) => {
     correction.flush()
@@ -118,7 +119,6 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
   const changeWeight = (next: string) => {
     if (next === '') return
     setNeedsWeight(false)
-    if (resting) setPeeking(true)
     if (written) correction.change(written, next)
     else if (row) setEdits((current) => cascadeEdit(current, rows, row.setIndex, { weight: next }))
   }
@@ -136,26 +136,25 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
     }
   }
 
-  const log = (input: SetInput, text: string, lastOfExercise: boolean) =>
+  const log = (input: SetInput, lastOfExercise: boolean) =>
     exclusively(async () => {
       const workoutDone = lastOfExercise && !following
       const saved = await onLog(input, workoutDone)
       if (!saved) return
-      setPeeking(false)
       if (workoutDone) return onFinish()
-      setUndo({ set: saved, text })
+      setUndo(saved)
       goTo(lastOfExercise ? following!.item.exerciseId : item.exerciseId)
     })
 
   const saveSet = () => {
-    if (reps === null) return
+    // Pressing the number inside the tap, or iOS would not open the keyboard
+    if (reps === null) return typeReps.current?.click()
     if (kg === null) {
       setNeedsWeight(true)
-      // Inside the tap, or iOS would not open the keyboard
-      typeButton.current?.click()
+      typeWeight.current?.click()
       return
     }
-    if (!written) return void log({ exerciseId: item.exerciseId, reps, weightKg: kg, rpe: null }, String(reps), rows.length === 1)
+    if (!written) return void log({ exerciseId: item.exerciseId, reps, weightKg: kg, rpe: null }, rows.length === 1)
     void exclusively(async () => {
       correction.forget()
       await onCorrect(written, { weightKg: kg, reps })
@@ -166,7 +165,7 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
 
   const takeBack = () => {
     if (!undo) return
-    const { set } = undo
+    const set = undo
     setUndo(null)
     restTimer.stop()
     void exclusively(async () => {
@@ -179,6 +178,11 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
     correction.flush()
     then()
   }
+
+  const changeReps = (next: number) => setPickedReps({ setKey, reps: Math.min(MOST_REPS, Math.max(1, next)) })
+  const lastSet = item.lastSets[setIndex]
+  const setLine = (weightKg: number, count: number) => `${formatLoad(weightKg, item.bodyweight)} × ${count}`
+  const restView = resting && !written && !typing
 
   return (
     <section className={typing ? 'set-screen typing' : 'set-screen'} data-testid="set-screen">
@@ -194,117 +198,157 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
             {t.recapDone}
           </button>
         ) : (
-          <button key="finish" type="button" className="quiet-btn" onClick={leave(onFinish)} data-testid="finish-workout">
-            {t.finishShort}
-          </button>
+          <div key="finish" className="set-screen-actions">
+            {!restView && !cardio && (
+              <button
+                type="button"
+                className="rest-start"
+                onClick={() => {
+                  unlockAudio() // inside a tap, so iOS allows the beep at the end
+                  restTimer.start()
+                }}
+                data-testid="start-rest"
+              >
+                <StopwatchIcon /> {t.restTimer}
+              </button>
+            )}
+            <button type="button" className="quiet-btn" onClick={leave(onFinish)} data-testid="finish-workout">
+              {t.finishShort}
+            </button>
+          </div>
         )}
       </header>
       <h1 className="set-screen-title" data-length={item.name.length > 26 ? 'long' : item.name.length > 18 ? 'medium' : 'short'}>
-        <button type="button" onClick={() => setSheet('list')} disabled={typing} aria-label={item.name} data-testid="switch-exercise">
+        <button type="button" onClick={() => setSheet('list')} disabled={typing !== false} aria-label={item.name} data-testid="switch-exercise">
           {item.name}
           <Chevron />
         </button>
       </h1>
 
-      {cardio ? (
+      {restView ? (
+        <RestView
+          seconds={rest.secondsLeft!}
+          next={cardio ? null : `${t.setNumber(setIndex + 1)}${kg !== null && reps !== null ? ` · ${setLine(kg, reps)}` : ''}`}
+          saved={undo && (undo.durationSec != null ? formatDuration(undo.durationSec) : `${formatLoad(undo.weightKg, undo.bodyweight)} × ${undo.reps}`)}
+          disabled={saving}
+          onAdjust={rest.adjust}
+          onUndo={takeBack}
+          onSkip={restTimer.stop}
+        />
+      ) : cardio ? (
         <CardioPanel
           key={item.exerciseId}
           exerciseId={item.exerciseId}
           logged={logged}
           disabled={saving}
-          typing={typing}
-          onTypingChange={setTyping}
-          onLog={(input) => void log(input, formatDuration(input.durationSec ?? 0), true)}
+          typing={typing !== false}
+          onTypingChange={(on) => setTyping(on && 'cardio')}
+          onLog={(input) => void log(input, true)}
           onEditSet={onEditSet}
         />
       ) : (
         <>
+          <p className="set-line">
+            <strong>{written ? t.fixQuestion(setIndex + 1) : t.setNumber(setIndex + 1)}</strong>
+            {written ? (
+              <button type="button" className="quiet-btn" onClick={leave(() => onEditSet(written))} data-testid="edit-set">
+                {t.editDetails}
+              </button>
+            ) : rest.justEnded ? (
+              <span role="status">{t.restDone}</span>
+            ) : (
+              lastSet && <span className="muted">{t.lastTimeSet(setLine(lastSet.weightKg, lastSet.reps))}</span>
+            )}
+          </p>
           {!typing && (
             <div className="stage">
-              {resting && !peeking ? (
-                <RestCountdown seconds={rest.secondsLeft!} onAdjust={rest.adjust} onSkip={restTimer.stop} />
-              ) : (
-                <Stage kg={kg} gear={gear} exercise={exercise} />
-              )}
-              {peeking && <PeekTimer key={weight} onDone={() => setPeeking(false)} />}
+              <Stage kg={kg} gear={gear} exercise={exercise} />
             </div>
           )}
 
-          <BigNumber
-            key={item.exerciseId}
-            value={weight}
-            text={kg === null ? t.weightPrompt : item.bodyweight ? (kg === 0 ? t.bodyWord : `+${formatKg(kg)}`) : formatKg(kg)}
-            unit={kg === null || (item.bodyweight && !kg) ? undefined : 'kg'}
-            label={item.bodyweight ? t.addedWeightKg : t.weightKg}
-            typeLabel={t.typeWeight(kg === null ? t.emptyWeight : t.kg(formatKg(kg)))}
-            minusLabel={t.lighter(formatKg(gear.stepKg))}
-            plusLabel={t.heavier(formatKg(gear.stepKg))}
-            minusDisabled={!kg}
-            onMinus={() => changeWeight(nextWeight(weight, -1, gear))}
-            onPlus={() => changeWeight(nextWeight(weight, 1, gear))}
-            onType={(text) => changeWeight(sanitizeDecimal(text))}
-            onTypingChange={setTyping}
-            error={needsWeight ? t.enterWeightFirst : null}
-            typeButton={typeButton}
-          />
-          {gear.kind === 'body' ? (
-            <p className="load-text">{loadText(kg, gear, item.name)}</p>
-          ) : (
-            <button type="button" className="load-text" onClick={() => setSheet('gear')} disabled={!known}>
-              {known && loadText(kg, gear, item.name)}
-              {known && <Chevron />}
-            </button>
-          )}
+          <div className={typing === 'reps' ? 'amount hidden' : 'amount'}>
+            <BigNumber
+              key={item.exerciseId}
+              value={weight}
+              text={kg === null ? t.weightPrompt : item.bodyweight ? (kg === 0 ? t.bodyWord : `+${formatKg(kg)}`) : formatKg(kg)}
+              unit={kg === null || (item.bodyweight && !kg) ? undefined : 'kg'}
+              label={item.bodyweight ? t.addedWeightKg : t.weightKg}
+              typeLabel={t.typeWeight(kg === null ? t.emptyWeight : t.kg(formatKg(kg)))}
+              minusLabel={t.lighter(formatKg(gear.stepKg))}
+              plusLabel={t.heavier(formatKg(gear.stepKg))}
+              minusDisabled={!kg}
+              onMinus={() => changeWeight(nextWeight(weight, -1, gear))}
+              onPlus={() => changeWeight(nextWeight(weight, 1, gear))}
+              onType={(text) => changeWeight(sanitizeDecimal(text))}
+              onTypingChange={(on) => setTyping(on && 'weight')}
+              error={needsWeight ? t.enterWeightFirst : null}
+              typeButton={typeWeight}
+            />
+            {gear.kind === 'body' ? (
+              <p className="load-text">{loadText(kg, gear, item.name)}</p>
+            ) : (
+              <button type="button" className="load-text" onClick={() => setSheet('gear')} disabled={!known}>
+                {known && loadText(kg, gear, item.name)}
+                {known && <Chevron />}
+              </button>
+            )}
+          </div>
+          <div className={typing === 'weight' ? 'amount hidden' : 'amount second-number'}>
+            <BigNumber
+              key={setKey}
+              value={reps === null ? '' : String(reps)}
+              text={reps === null ? '–' : String(reps)}
+              unit={t.repsUnit}
+              label={t.reps}
+              typeLabel={t.typeReps(reps)}
+              minusLabel={t.fewerReps}
+              plusLabel={t.moreReps}
+              minusDisabled={reps === null || reps <= 1}
+              onMinus={() => changeReps((reps ?? 1) - 1)}
+              onPlus={() => changeReps((reps ?? 0) + 1)}
+              onType={(text) => changeReps(Number(text))}
+              clean={(text) => text.replace(/\D/g, '').slice(0, 3)}
+              onTypingChange={(on) => setTyping(on && 'reps')}
+              typeButton={typeReps}
+            />
+          </div>
 
           {!typing && (
             <>
-              <SetColumns
-                card={card}
-                current={setIndex}
-                onPick={(set) => goTo(item.exerciseId, set?.id ?? null)}
-                onAddSet={() => {
-                  onPlanChange(withRowCount(cards, item.exerciseId, 1))
-                  goTo(item.exerciseId)
-                }}
-              />
-              <div className="set-question">
-                <span>{written ? t.fixQuestion(setIndex + 1) : t.repsQuestion(setIndex + 1)}</span>
-                {written ? (
-                  <button type="button" className="quiet-btn" onClick={leave(() => onEditSet(written))} data-testid="edit-set">
-                    {t.editDetails}
-                  </button>
-                ) : undo ? (
-                  <UndoLine text={undo.text} onUndo={takeBack} disabled={saving} />
-                ) : resting && peeking ? (
-                  <span className="muted num">{formatClock(rest.secondsLeft!)}</span>
-                ) : (
-                  <RestStart
-                    justEnded={rest.justEnded}
-                    seconds={rest.length}
-                    onStart={() => {
-                      unlockAudio() // inside a tap, so iOS allows the beep at the end
-                      restTimer.start()
-                    }}
-                  />
-                )}
-              </div>
-              <RepsStrip
-                key={setKey}
-                expected={expectedReps}
-                chosen={reps}
-                disabled={saving}
-                onChoose={(next) => setPickedReps({ setKey, reps: next })}
-              />
-              <button type="button" className="btn btn-primary save-set" onClick={saveSet} disabled={saving || reps === null} data-testid="save-set">
-                <span>{written ? t.saveFix : t.saveSet(setIndex + 1)}</span>
-                <small className="num">{reps === null ? t.chooseReps : kg === null ? t.enterWeightFirst : `${formatLoad(kg, item.bodyweight)} × ${reps}`}</small>
+              <button type="button" className="btn btn-primary btn-block big-btn save-set" onClick={saveSet} disabled={saving} data-testid="save-set">
+                {written ? t.saveFix : t.saveSet}
               </button>
+              <DoneSets
+                item={item}
+                logged={logged}
+                current={written}
+                onPick={(set) => goTo(item.exerciseId, set.id === written?.id && rows.length > 0 ? null : set.id)}
+                action={
+                  undo && !written ? (
+                    <button type="button" className="quiet-btn undo" onClick={takeBack} disabled={saving} data-testid="undo-set">
+                      {t.undo}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="quiet-btn"
+                      onClick={() => {
+                        onPlanChange(withRowCount(cards, item.exerciseId, 1))
+                        goTo(item.exerciseId)
+                      }}
+                      aria-label={`${t.moreSets}: ${item.name}`}
+                    >
+                      {t.oneMoreSet}
+                    </button>
+                  )
+                }
+              />
             </>
           )}
         </>
       )}
 
-      {!typing && (
+      {!typing && !restView && (
         <button type="button" className="next-exercise" onClick={() => setSheet('list')} data-testid="open-list">
           <span className="next-exercise-name">
             {following ? (
@@ -315,7 +359,6 @@ export function SetScreen({ plan, sets, exerciseOf, startAt, onLog, onCorrect, o
             ) : (
               t.lastExercise
             )}
-            {cardio && undo && <span className="muted"> {t.repsWritten(undo.text)}</span>}
           </span>
           <span className="next-exercise-change">{t.changeExercises}</span>
         </button>
@@ -408,131 +451,95 @@ function useCorrection(save: SetScreenProps['onCorrect']) {
   }
 }
 
-/** Invisible: lives as long as the plates are shown during a rest, and starts over with each new weight (its key). */
-function PeekTimer({ onDone }: { onDone: () => void }) {
-  const done = useRef(onDone)
-  useEffect(() => {
-    done.current = onDone
-  })
-  useEffect(() => {
-    const timer = setTimeout(() => done.current(), PEEK_MS)
-    return () => clearTimeout(timer)
-  }, [])
-  return null
+interface RestViewProps {
+  seconds: number
+  /** The set after the rest, so the plates can be changed meanwhile; null for a run or a ride */
+  next: string | null
+  /** The set just written, while it can still be taken back */
+  saved: string | null
+  disabled: boolean
+  onAdjust: (delta: number) => void
+  onUndo: () => void
+  onSkip: () => void
 }
 
-/** Readable from the bench: nothing else is on the stage while resting. */
-function RestCountdown({ seconds, onAdjust, onSkip }: { seconds: number; onAdjust: (delta: number) => void; onSkip: () => void }) {
+/** Readable from the bench: the clock, what was saved, what is next. */
+function RestView({ seconds, next, saved, disabled, onAdjust, onUndo, onSkip }: RestViewProps) {
   return (
-    <div className="rest-stage" data-testid="rest-stage">
-      <span className="rest-stage-clock" role="timer" aria-label={`${t.resting}: ${formatClock(seconds)}`}>
-        {formatClock(seconds)}
-      </span>
-      <div className="rest-stage-actions">
-        <button type="button" onClick={() => onAdjust(-REST_STEP_SECONDS)} aria-label={t.restLess}>
-          −15
-        </button>
-        <button type="button" onClick={onSkip} aria-label={t.restSkip}>
-          {t.skip}
-        </button>
-        <button type="button" onClick={() => onAdjust(REST_STEP_SECONDS)} aria-label={t.restMore}>
-          +15
-        </button>
+    <div className="rest-view" data-testid="rest-stage">
+      <p className="rest-saved" role="status">
+        {saved && (
+          <>
+            <span>{t.setSaved(saved)}</span>
+            <button type="button" className="quiet-btn undo" onClick={onUndo} disabled={disabled} data-testid="undo-set">
+              {t.undo}
+            </button>
+          </>
+        )}
+      </p>
+      <div className="rest-stage">
+        <span className="rest-stage-clock" role="timer" aria-label={`${t.resting}: ${formatClock(seconds)}`}>
+          {formatClock(seconds)}
+        </span>
+        <div className="rest-stage-actions">
+          <button type="button" onClick={() => onAdjust(-REST_STEP_SECONDS)} aria-label={t.restLess}>
+            {t.shorter}
+          </button>
+          <button type="button" onClick={() => onAdjust(REST_STEP_SECONDS)} aria-label={t.restMore}>
+            {t.longer}
+          </button>
+        </div>
       </div>
+      {next && (
+        <p className="rest-next">
+          <span className="muted">{t.nextExercise}</span>
+          {next}
+        </p>
+      )}
+      <button type="button" className="btn btn-primary btn-block big-btn save-set" onClick={onSkip} data-testid="skip-rest">
+        {t.restSkip}
+      </button>
     </div>
   )
 }
 
-/** Resting is also possible without saving a set first, and shows beforehand how long it will be. */
-function RestStart({ justEnded, seconds, onStart }: { justEnded: boolean; seconds: number; onStart: () => void }) {
-  if (justEnded) return <span role="status">{t.restDone}</span>
-  return (
-    <button type="button" className="rest-start" onClick={onStart} data-testid="start-rest">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-        <circle cx="12" cy="14" r="8" />
-        <path d="M12 14V9.5M9.5 2.5h5" />
-      </svg>
-      {t.restTimer} <span className="num">{formatClock(seconds)}</span>
-    </button>
-  )
+const StopwatchIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+    <circle cx="12" cy="14" r="8" />
+    <path d="M12 14V9.5M9.5 2.5h5" />
+  </svg>
+)
+
+interface DoneSetsProps {
+  item: PlanItem
+  logged: WorkoutSet[]
+  /** The one being corrected */
+  current: WorkoutSet | undefined
+  onPick: (set: WorkoutSet) => void
+  action: ReactNode
 }
 
-function UndoLine({ text, disabled, onUndo }: { text: string; disabled: boolean; onUndo: () => void }) {
+/** Only what is done; a tap opens it for a fix. Sets still to do are not drawn, the line at the top says which one is up. */
+function DoneSets({ item, logged, current, onPick, action }: DoneSetsProps) {
   return (
-    <span className="undo-line" role="status">
-      <span className="muted">{t.repsWritten(text)}</span>
-      <button type="button" className="quiet-btn" onClick={onUndo} disabled={disabled} data-testid="undo-set">
-        {t.undo}
-      </button>
-    </span>
-  )
-}
-
-interface SetColumnsProps {
-  card: WorkoutCard
-  current: number
-  /** undefined: the next set to do */
-  onPick: (set: WorkoutSet | undefined) => void
-  onAddSet: () => void
-}
-
-/** What each set was done with, one card per set; last time's sets stand right above them. */
-function SetColumns({ card: { item, logged, rows }, current, onPick, onAddSet }: SetColumnsProps) {
-  const total = logged.length + rows.length
-  const columns = Math.max(FEWEST_COLUMNS, item.lastSets.length, total + 1)
-  const strip = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    // With many sets the current one may sit outside the strip; one earlier card stays in view
-    const slots = strip.current?.querySelectorAll<HTMLElement>('.set-slot')
-    const before = slots?.[Math.max(0, current - 1)]
-    if (strip.current && before) strip.current.scrollLeft = before.offsetLeft - (slots[0]?.offsetLeft ?? 0)
-  }, [current])
-  return (
-    <div className="set-columns" ref={strip} style={{ gridTemplateColumns: `52px repeat(${columns}, minmax(62px, 1fr))` }}>
-      {item.lastSets.length > 0 && (
-        <>
-          <span className="set-columns-label muted">{item.lastDate ? formatShortDate(item.lastDate) : ''}</span>
-          {Array.from({ length: columns }, (_, i) => (
-            <span key={i} className="last-set muted num">
-              {item.lastSets[i] && `${shortLoad(item.lastSets[i].weightKg, item.bodyweight)}×${item.lastSets[i].reps}`}
-            </span>
-          ))}
-        </>
-      )}
-      <span className="set-columns-label today">{t.todayWord}</span>
-      {Array.from({ length: total }, (_, i) => {
-        const set = logged[i] as WorkoutSet | undefined
-        return (
+    <div className="done-sets">
+      <div className="done-sets-list">
+        {logged.map((set, i) => (
           <button
             type="button"
-            key={i}
+            key={set.id}
             {...keepsKeyboard}
-            className={['set-slot', i === current && 'current', set && 'written'].filter(Boolean).join(' ')}
+            className={set.id === current?.id ? 'done-set current' : 'done-set'}
             onClick={() => onPick(set)}
-            aria-label={set ? t.setSlotDone(i + 1, formatLoad(set.weightKg, item.bodyweight), set.reps) : t.setSlotOpen(i + 1)}
-            aria-current={i === current || undefined}
-            data-testid={set ? 'saved-set' : 'open-set'}
+            aria-label={t.setSlotDone(i + 1, formatLoad(set.weightKg, item.bodyweight), set.reps)}
+            aria-current={set.id === current?.id || undefined}
+            data-testid="saved-set"
           >
-            {set ? (
-              <>
-                <strong>
-                  {shortLoad(set.weightKg, item.bodyweight)}
-                  {set.weightKg > 0 && <small> kg</small>}
-                </strong>
-                <span>× {set.reps}</span>
-              </>
-            ) : (
-              <span>{t.setNumber(i + 1)}</span>
-            )}
+            {formatLoad(set.weightKg, item.bodyweight)} × {set.reps}
           </button>
-        )
-      })}
-      <button type="button" className="set-slot add" onClick={onAddSet} aria-label={`${t.moreSets}: ${item.name}`}>
-        <span>+</span>
-      </button>
+        ))}
+      </div>
+      {action}
     </div>
   )
 }
-
-/** A weight that fits a card: "80", "+10" on a belt, or the word for no added weight. */
-const shortLoad = (weightKg: number, bodyweight: boolean) => (!bodyweight ? formatKg(weightKg) : weightKg === 0 ? t.bodyWord : `+${formatKg(weightKg)}`)

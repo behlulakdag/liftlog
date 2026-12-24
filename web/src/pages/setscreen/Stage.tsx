@@ -83,15 +83,11 @@ function Dumbbell({ kg }: { kg: number }) {
   return (
     <div className="dumbbell">
       <span className="dumbbell-cap" style={{ height: cap }} />
-      <span className="dumbbell-head" style={{ height: head }}>
-        {kg > 0 && formatKg(kg)}
-      </span>
+      <span className="dumbbell-head" style={{ height: head }} />
       <span className="dumbbell-neck" />
       <span className="dumbbell-grip" />
       <span className="dumbbell-neck" />
-      <span className="dumbbell-head" style={{ height: head }}>
-        {kg > 0 && formatKg(kg)}
-      </span>
+      <span className="dumbbell-head" style={{ height: head }} />
       <span className="dumbbell-cap" style={{ height: cap }} />
     </div>
   )

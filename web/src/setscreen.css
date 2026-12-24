@@ -314,12 +314,41 @@ body:has(.set-screen) .toast {
 }
 
 /* ---------- Rest ---------- */
+.rest-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+}
+
+.rest-saved {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+}
+
+.rest-saved .quiet-btn {
+  color: var(--text);
+}
+
+.rest-next {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+
 .rest-stage {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
 }
 
 .rest-stage-clock {
@@ -357,8 +386,7 @@ body:has(.set-screen) .toast {
   font: 500 34px/1 var(--font-text);
 }
 
-.step-btn:active:not(:disabled),
-.reps-btn:active:not(:disabled) {
+.step-btn:active:not(:disabled) {
   background: var(--surface-highest);
 }
 
@@ -452,169 +480,94 @@ input.big-number-value {
   font: 700 24px/1 var(--font-display);
 }
 
-/* ---------- Sets, last time over today ---------- */
-.set-columns {
-  flex: none;
-  display: grid;
-  align-items: start;
-  margin-top: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  text-align: center;
-  font: 600 24px/1 var(--font-display);
-}
-
-.set-columns-label {
-  align-self: center;
-  font: 400 15px/1.2 var(--font-text);
-  text-align: left;
-}
-
-.last-set {
-  padding-bottom: 6px;
-  font: 500 15px/18px var(--font-text);
-  white-space: nowrap;
-}
-
-.set-columns-label:not(.today) {
-  padding-bottom: 6px;
-}
-
-/* One card per set: a finished one is a filled plate with its own load, the current one has the bright line */
-.set-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 54px;
-  margin-right: 6px;
-  border: 1px dashed var(--outline);
-  border-radius: 12px;
-  color: var(--text-muted);
-  font: 500 15px/1 var(--font-text);
-}
-
-.set-slot strong {
-  color: var(--text);
-  font: 700 23px/1 var(--font-display);
-}
-
-.set-slot small {
-  color: var(--text-muted);
-  font: 500 12px/1 var(--font-text);
-}
-
-.set-slot.written {
-  border: 1px solid transparent;
-  background: var(--surface-high);
-}
-
-.set-slot.written span {
-  color: var(--text);
-}
-
-.set-slot.current {
-  border: 2px solid var(--text);
-  color: var(--text);
-}
-
-.set-slot.add {
-  border-color: transparent;
-  font-size: 26px;
-}
-
-.set-question {
-  flex: none;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 44px;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.set-question .quiet-btn,
-.set-question .muted,
-.set-question [role='status'] {
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.undo-line {
+/* ---------- Which set, and the ones done ---------- */
+.set-screen-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.undo-line .quiet-btn {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-/* ---------- Reps ---------- */
-.reps-strip {
-  flex: none;
-  display: grid;
-  grid-template-columns: 30px repeat(6, minmax(0, 1fr)) 30px;
-  column-gap: 4px;
-  margin: 0 -14px;
-}
-
-.reps-btn {
-  height: 68px;
-  border-radius: 12px;
-  background: var(--surface-high);
-  font: 700 32px/1 var(--font-display);
-}
-
-/* Last time's number keeps a line around it when another one is chosen */
-.reps-btn.expected {
-  box-shadow: inset 0 0 0 2px var(--outline);
-}
-
-.reps-btn.chosen {
-  background: var(--surface-highest);
-  box-shadow: inset 0 0 0 3px var(--text);
-}
-
-.reps-shift {
-  height: 68px;
-  font: 400 28px/1 var(--font-text);
-}
-
-.reps-shift:disabled {
-  opacity: 0.3;
-}
-
-/* The one filled button of the screen: which set, and exactly what will be written */
-.save-set {
-  flex: none;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  min-height: 62px;
-  margin-top: 10px;
-  padding: 0 20px;
-  border-radius: var(--radius-l);
-  font: 700 25px/1 var(--font-display);
-}
-
-.save-set small {
-  font: 600 18px/1 var(--font-text);
+  gap: 18px;
 }
 
 .rest-start {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: 36px;
   padding: 0 12px;
   border-radius: 10px;
   background: var(--surface-high);
   font-size: 15px;
   font-weight: 600;
+}
+
+.set-line {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  margin: 2px 0 0;
+}
+
+.set-line strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.set-screen.typing .set-line,
+.amount.hidden {
+  display: none;
+}
+
+.amount {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.done-sets {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.done-sets-list {
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.done-set {
+  flex: none;
+  min-height: 44px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.done-set.current {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.done-sets .quiet-btn {
+  flex: none;
+}
+
+.quiet-btn.undo {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.save-set {
+  flex: none;
+  margin-top: 16px;
 }
 
 .next-exercise {
@@ -639,9 +592,7 @@ input.big-number-value {
     line-height: 72px;
   }
 
-  .step-btn,
-  .reps-btn,
-  .reps-shift {
+  .step-btn {
     height: 56px;
   }
 
@@ -650,16 +601,11 @@ input.big-number-value {
   }
 
   .save-set {
-    min-height: 54px;
-    margin-top: 6px;
+    min-height: 58px;
+    margin-top: 10px;
   }
 
-  .set-slot {
-    height: 48px;
-  }
-
-  .next-exercise,
-  .set-question {
+  .next-exercise {
     min-height: 40px;
     height: 40px;
   }
