@@ -1,7 +1,7 @@
 // English and Turkish UI text, picked from the browser language (same strings as the Android app).
 
 const en = {
-  // Set screen
+  // Doing a workout
   finishShort: 'Finish',
   finishWorkout: 'Finish workout',
   saveSet: 'Save set',
@@ -854,7 +854,7 @@ const en = {
 type Strings = typeof en
 
 const tr: Strings = {
-  // Set screen
+  // Doing a workout
   finishShort: 'Bitir',
   finishWorkout: 'Antrenmanı bitir',
   saveSet: 'Seti kaydet',

@@ -15,8 +15,8 @@ function preferredSeconds() {
 
 /**
  * Countdown started after each saved set. It keeps an absolute end time instead of counting ticks, so it stays
- * correct when the phone locks or the tab is throttled. The set screen draws it large through RestClockContext;
- * on every other screen it floats above the page (the stylesheet hides the floating one on the set screen).
+ * correct when the phone locks or the tab is throttled. It floats above
+ * every page.
  */
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [endsAt, setEndsAt] = useState<number | null>(null)
