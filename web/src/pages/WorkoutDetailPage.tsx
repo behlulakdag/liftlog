@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
@@ -21,8 +21,7 @@ import { visibleVolume, weightAfterPick } from '../lib/workoutLogic'
 import { ExercisePicker } from './ExercisePicker'
 import { SetEditorSheet, type SetEditorProps } from './SetEditorSheet'
 import { WorkoutMode } from './WorkoutMode'
-import { SetScreen } from './setscreen/SetScreen'
-import { WorkoutOverview } from './setscreen/WorkoutOverview'
+import { WorkoutOverview } from './WorkoutOverview'
 import { CheckIcon, DumbbellIcon } from '../components/Icons'
 import { SwipeToDelete } from '../components/SwipeToDelete'
 import { goBackOrHome } from '../lib/navigation'
@@ -35,16 +34,14 @@ type Editor = { mode: 'add'; exercise?: Exercise } | { mode: 'edit'; set: Workou
 /** Where picked exercises go: under one of the cards, or at the end */
 type Adding = { below: number | null }
 
-/** The list of all exercises while training, one exercise alone on the big screen, or the overview at the end */
-type View = { name: 'list' } | { name: 'sets'; exerciseId: number } | { name: 'overview' }
+/** The list of all exercises while training, or the overview at the end */
+type View = 'list' | 'overview'
 
 export function WorkoutDetailPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
-  /** Takes the "new record" message back when the set behind it is undone */
-  const dismissRecord = useRef<ReturnType<typeof toast>>(undefined)
   const confirm = useConfirm()
   const restTimer = useRestTimer()
 
@@ -95,7 +92,7 @@ export function WorkoutDetailPage() {
   const addExercises = async (picked: Exercise[]) => {
     const below = adding?.below ?? null
     setAdding(null)
-    setView((view) => (view?.name === 'sets' ? view : { name: 'list' }))
+    setView('list')
     const items = cards.map((card) => card.item)
     const at = below === null ? items.length : items.findIndex((item) => item.exerciseId === below) + 1
     const added = picked.map(({ id: exerciseId, name, bodyweight }): PlanItem => ({ exerciseId, name, bodyweight, plannedSets: 1, targetReps: null, lastSets: [], lastDate: null }))
@@ -164,53 +161,19 @@ export function WorkoutDetailPage() {
       setCelebrate(true)
       vibrate([30, 40, 30, 40, 80])
       setTimeout(() => setCelebrate(false), 1800)
-      dismissRecord.current = toast({ message: t.newPr(records[0].exerciseName), durationMs: 4500 })
+      toast({ message: t.newPr(records[0].exerciseName), durationMs: 4500 })
     } else {
       vibrate(20)
     }
   }
 
-  /** The ✓ of a row in the list, or the save button of the big screen. */
-  const logSet = async (input: SetInput, workoutDone: boolean): Promise<WorkoutSet | null> => {
+  /** The ✓ of a row in the list. Always with a rest: in a workout that grows as it goes, the last open row is rarely the last set. */
+  const logSet = async (input: SetInput) => {
     unlockAudio() // inside a tap, so iOS allows the rest timer's beep later
-    let saved: WorkoutSet | null = null
     try {
-      saved = await api.addSet(id, input)
-      // No rest after a run or a ride, nor after the very last set
-      if (workoutDone) restTimer.stop()
-      afterSetsAdded([saved], input.durationSec == null && !workoutDone)
+      const saved = await api.addSet(id, input)
+      afterSetsAdded([saved], true)
       setNewSetId(saved.id)
-      if (workoutDone && !saved.newPersonalRecord) offerUndo(saved)
-    } catch (error) {
-      toast({ message: errorMessage(error) })
-    }
-    await refreshAll()
-    return saved
-  }
-
-  /** The big screen's last set leads to the overview, which has no undo line of its own. */
-  const offerUndo = (set: WorkoutSet) =>
-    toast({
-      message: t.repsWritten(set.durationSec != null ? formatDuration(set.durationSec) : set.reps),
-      actionLabel: t.undo,
-      durationMs: 6000,
-      onAction: () => void undoSet(set).then(showList),
-    })
-
-  const correctSet = async (set: WorkoutSet, values: { weightKg: number; reps: number }) => {
-    try {
-      await api.updateSet(set.id, { exerciseId: set.exerciseId, rpe: set.rpe, ...values })
-    } catch (error) {
-      toast({ message: errorMessage(error) })
-    }
-    await refreshAll()
-  }
-
-  /** "Undo" right after a tap: nothing to confirm, the set is seconds old. */
-  const undoSet = async (set: WorkoutSet) => {
-    if (set.newPersonalRecord) dismissRecord.current?.()
-    try {
-      await api.deleteSet(set.id)
     } catch (error) {
       toast({ message: errorMessage(error) })
     }
@@ -272,20 +235,20 @@ export function WorkoutDetailPage() {
   // Decided once, when the data is there: today's workout opens on the list, an old or finished one on the overview.
   // Later changes (the last set, one set fewer) must not switch the screen under the user's finger.
   if (chosenView === null && workout && plan.data && cards.length > 0) {
-    setView(workout.workoutDate === todayIso() && !isMarkedFinished(id) ? { name: 'list' } : { name: 'overview' })
+    setView(workout.workoutDate === todayIso() && !isMarkedFinished(id) ? 'list' : 'overview')
   }
   const showList = () => {
     window.scrollTo(0, 0)
-    setView({ name: 'list' })
+    setView('list')
   }
   const showOverview = () => {
     // Nothing left to rest for, and the clock would cover the last buttons
     restTimer.stop()
     window.scrollTo(0, 0)
-    setView({ name: 'overview' })
+    setView('overview')
   }
 
-  const training = chosenView?.name === 'list' && cards.length > 0
+  const training = chosenView === 'list' && cards.length > 0
 
   const startRest = () => {
     unlockAudio()
@@ -351,7 +314,7 @@ export function WorkoutDetailPage() {
             {t.addExercise}
           </button>
         </>
-      ) : chosenView?.name === 'list' ? (
+      ) : chosenView === 'list' ? (
         <>
           <header className="training-head">
             <h1>{workout.notes ?? t.untitledWorkout}</h1>
@@ -361,19 +324,17 @@ export function WorkoutDetailPage() {
             plan={plan.data ?? []}
             sets={visibleSets}
             muscleOf={(exerciseId) => exerciseOf(exerciseId)?.muscleGroup ?? null}
-            gearFor={(item) => gearOf(exerciseOf(item.exerciseId) ?? { id: item.exerciseId, name: item.name, bodyweight: item.bodyweight })}
+            gearFor={(item) => gearOf(exerciseOf(item.exerciseId) ?? item)}
             renderSet={renderSet}
             isCardio={(exerciseId) => isCardio(exerciseId, exerciseOf)}
             onLogCardio={(exerciseId) => {
               const exercise = exerciseOf(exerciseId)
               if (exercise) setEditor({ mode: 'add', exercise })
             }}
-            // Always with a rest: in a workout that grows as it goes, the last open row is rarely the last set
-            onLog={async (input) => void (await logSet(input, false))}
+            onLog={logSet}
             onPlanChange={(items) => void changePlan(items)}
             onAddBelow={(below) => setAdding({ below })}
             onRemove={(card) => void removeExercise(card)}
-            onBigScreen={(exerciseId) => setView({ name: 'sets', exerciseId })}
           />
           <button className="add-exercise-btn workout-add-exercise" onClick={() => setAdding({ below: null })} data-testid="add-exercise">
             + {t.addExercise}
@@ -382,7 +343,7 @@ export function WorkoutDetailPage() {
             {t.finishWorkout}
           </button>
         </>
-      ) : chosenView?.name !== 'sets' ? (
+      ) : (
         <WorkoutOverview
           workout={workout}
           cards={cards}
@@ -395,22 +356,6 @@ export function WorkoutDetailPage() {
             markFinished(id)
             navigate('/')
           }}
-        />
-      ) : (
-        <SetScreen
-          plan={plan.data ?? []}
-          sets={visibleSets}
-          exerciseOf={exerciseOf}
-          startAt={chosenView.exerciseId}
-          onLog={logSet}
-          onCorrect={correctSet}
-          onUndo={undoSet}
-          onEditSet={(set) => setEditor({ mode: 'edit', set })}
-          onPlanChange={(items) => void changePlan(items)}
-          onAdd={(below) => setAdding({ below })}
-          onRemove={(card) => void removeExercise(card)}
-          onFinish={showOverview}
-          onBack={showList}
         />
       )}
 

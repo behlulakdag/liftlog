@@ -1307,18 +1307,16 @@ body:has(.rest-timer) .toast {
   padding: 10px 0;
 }
 
-.skeleton-set-screen {
+.skeleton-workout {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 70svh;
+  gap: 32px;
 }
 
-.skeleton-numbers {
+.skeleton-exercise {
   display: flex;
-  gap: 24px;
-  margin-top: auto;
-  padding-bottom: 20px;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .skeleton-chart {

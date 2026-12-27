@@ -4,8 +4,6 @@ import { groupByExercise } from './workoutLogic'
 
 // Pure logic for routines and the workout screen, kept apart from the components so it can be unit-tested.
 
-const MAX_WEIGHT_KG = 9999.99
-
 export const ROUTINE_NAME_MAX = 60
 export const ROUTINE_MAX_REPS = 100
 /** Far beyond any real workout; only keeps a stuck finger from creating thousands of rows */
@@ -127,13 +125,6 @@ export function cascadeEdit(
     next[row.key] = { weight: row.weight, reps: row.reps, ...patch }
   }
   return next
-}
-
-/** ± on the weight: never below 0, rounded to 2 decimals so 0.1 + 0.2 style float noise never shows. */
-export function stepWeight(weight: string, deltaKg: number): string {
-  const current = Number(weight)
-  const base = Number.isFinite(current) ? current : 0
-  return String(Math.min(MAX_WEIGHT_KG, Math.max(0, Math.round((base + deltaKg) * 100) / 100)))
 }
 
 /** "Bench Press 3×8 · Row 3×10" */

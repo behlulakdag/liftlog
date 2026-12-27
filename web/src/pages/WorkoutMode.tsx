@@ -4,6 +4,7 @@ import { DragHandle } from '../components/DragHandle'
 import { Menu } from '../components/Menu'
 import { Stepper } from '../components/Stepper'
 import { useSortable } from '../components/useSortable'
+import { useWakeLock } from '../components/useWakeLock'
 import { formatKg, formatLoad } from '../lib/format'
 import { t } from '../lib/i18n'
 import { nextWeight, type Gear } from '../lib/plates'
@@ -28,13 +29,15 @@ interface WorkoutModeProps {
   onPlanChange: (items: PlanItem[]) => void
   onAddBelow: (exerciseId: number) => void
   onRemove: (card: WorkoutCard) => void
-  onBigScreen: (exerciseId: number) => void
 }
 
 /** The workout as one card per exercise: its logged sets, then the open rows, ready to be ticked off. */
-export function WorkoutMode({ plan, sets, muscleOf, renderSet, isCardio, onLogCardio, onLog, onPlanChange, onAddBelow, onRemove, onBigScreen, gearFor }: WorkoutModeProps) {
+export function WorkoutMode({ plan, sets, muscleOf, renderSet, isCardio, onLogCardio, onLog, onPlanChange, onAddBelow, onRemove, gearFor }: WorkoutModeProps) {
   const [edits, setEdits] = useState<Record<string, RowValues>>({})
   const [openKey, setOpenKey] = useState<string | null>(null)
+  /** The number that was tapped, which is the one to type */
+  const [typing, setTyping] = useState<keyof RowValues>('weight')
+  useWakeLock()
   const [invalidKey, setInvalidKey] = useState<string | null>(null)
   const [pending, setPending] = useState<Set<string>>(new Set())
   // State updates land after the next render; the ref stops a fast double tap from saving the set twice
@@ -62,6 +65,7 @@ export function WorkoutMode({ plan, sets, muscleOf, renderSet, isCardio, onLogCa
     const { input } = validateSet({ exerciseId: card.item.exerciseId, weight: row.weight, reps: row.reps, rpe: '' })
     if (!input) {
       // Nothing sensible to log yet (a first-time lift has no weight): open the steppers instead
+      setTyping(row.weight === '' || row.reps !== '' ? 'weight' : 'reps')
       setOpenKey(row.key)
       setInvalidKey(row.key)
       return
@@ -104,7 +108,6 @@ export function WorkoutMode({ plan, sets, muscleOf, renderSet, isCardio, onLogCa
                 small
                 label={t.exerciseMenu(item.name)}
                 items={[
-                  { label: t.bigScreen, onSelect: () => onBigScreen(item.exerciseId) },
                   { label: t.addExerciseBelow, onSelect: () => onAddBelow(item.exerciseId) },
                   { label: t.removeFromWorkout, danger: true, onSelect: () => onRemove(card) },
                 ]}
@@ -132,7 +135,11 @@ export function WorkoutMode({ plan, sets, muscleOf, renderSet, isCardio, onLogCa
                       open={openKey === row.key}
                       invalid={invalidKey === row.key}
                       pending={pending.has(row.key)}
-                      onToggle={() => setOpenKey((key) => (key === row.key ? null : row.key))}
+                      typing={typing}
+                      onOpen={(value) => {
+                        setTyping(value)
+                        setOpenKey((key) => (key === row.key && typing === value ? null : row.key))
+                      }}
                       onChange={(patch) => edit(card, row, patch)}
                       onTick={() => tick(card, row)}
                     />
@@ -165,12 +172,13 @@ interface PlannedSetRowProps {
   open: boolean
   invalid: boolean
   pending: boolean
-  onToggle: () => void
+  typing: keyof RowValues
+  onOpen: (value: keyof RowValues) => void
   onChange: (patch: Partial<RowValues>) => void
   onTick: () => void
 }
 
-function PlannedSetRow({ row, next, gear, bodyweight, open, invalid, pending, onToggle, onChange, onTick }: PlannedSetRowProps) {
+function PlannedSetRow({ row, next, gear, bodyweight, open, invalid, pending, typing, onOpen, onChange, onTick }: PlannedSetRowProps) {
   const number = row.setIndex + 1
   const weightText = row.weight === '' ? t.weightPrompt : bodyweight ? formatLoad(Number(row.weight), true) : t.kg(formatKg(Number(row.weight)))
   const step = formatKg(gear.stepKg)
@@ -183,13 +191,13 @@ function PlannedSetRow({ row, next, gear, bodyweight, open, invalid, pending, on
         <button
           type="button"
           className={`planned-value num${bodyweight ? ' bodyweight' : ''}${row.weight === '' ? ' empty' : ''}`}
-          onClick={onToggle}
+          onClick={() => onOpen('weight')}
           aria-expanded={open}
           aria-label={`${bodyweight ? t.addedWeightKg : t.weightKg}: ${weightText}`}
         >
           {weightText}
         </button>
-        <button type="button" className="planned-value reps num" onClick={onToggle} aria-expanded={open} aria-label={`${t.reps}: ${row.reps}`}>
+        <button type="button" className="planned-value reps num" onClick={() => onOpen('reps')} aria-expanded={open} aria-label={`${t.reps}: ${row.reps}`}>
           × {row.reps || '–'}
         </button>
         <button type="button" className="tick-btn" onClick={onTick} disabled={pending} aria-label={t.logPlannedSet(number)}>
@@ -209,8 +217,7 @@ function PlannedSetRow({ row, next, gear, bodyweight, open, invalid, pending, on
               minusLabel={t.lighter(step)}
               plusLabel={t.heavier(step)}
               minusDisabled={row.weight === '' || Number(row.weight) <= 0}
-              // Nothing entered yet: the keyboard is what is needed next
-              autoFocus={row.weight === ''}
+              typing={typing === 'weight'}
               onType={{ text: row.weight, inputMode: 'decimal', onChange: (text) => onChange({ weight: sanitizeDecimal(text) }) }}
             />
           </div>
@@ -225,6 +232,7 @@ function PlannedSetRow({ row, next, gear, bodyweight, open, invalid, pending, on
               minusLabel={t.fewerReps}
               plusLabel={t.moreReps}
               minusDisabled={Number(row.reps) <= 1}
+              typing={typing === 'reps'}
               onType={{ text: row.reps, inputMode: 'numeric', onChange: (text) => onChange({ reps: text.replace(/\D/g, '').slice(0, 4) }) }}
             />
           </div>

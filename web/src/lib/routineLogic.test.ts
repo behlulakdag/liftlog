@@ -12,7 +12,6 @@ import {
   planFromSets,
   routineFromCards,
   routineSummary,
-  stepWeight,
   toPlanEntries,
   validateRoutine,
   withRowCount,
@@ -103,14 +102,6 @@ describe('cascadeEdit', () => {
     const [card] = buildCards([bench], [], {})
     const edits = cascadeEdit({}, card.rows, 1, { weight: '85' })
     expect(values(buildCards([bench], [], edits)[0].rows)).toEqual(['80x8', '85x7', '85x9'])
-  })
-})
-
-describe('steps', () => {
-  it('step the weight by 2.5 kg, never below 0 and without floating point noise', () => {
-    expect(stepWeight('80', 2.5)).toBe('82.5')
-    expect(stepWeight('1', -2.5)).toBe('0')
-    expect(stepWeight('0.1', 0.2)).toBe('0.3')
   })
 })
 

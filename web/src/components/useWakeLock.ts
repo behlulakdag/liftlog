@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { androidShell } from '../lib/androidShell'
 
 /**
- * Keeps the screen on while the set screen is open. Phones otherwise lock during a rest, and a locked iPhone
+ * Keeps the screen on while a workout is being done. Phones otherwise lock during a rest, and a locked iPhone
  * neither shows the countdown nor lets the page beep. Where it is not supported nothing happens.
  */
 export function useWakeLock() {

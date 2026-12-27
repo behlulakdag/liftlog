@@ -10,7 +10,7 @@ const run: PlanItem = { exerciseId: 9, name: 'Running', bodyweight: false, plann
 const bench: PlanItem = { exerciseId: 1, name: 'Bench Press', bodyweight: false, plannedSets: 2, targetReps: 8, lastSets: [{ weightKg: 80, reps: 8 }], lastDate: '2026-12-16' }
 
 function renderMode({ plan = [run], sets = [] }: { plan?: PlanItem[]; sets?: WorkoutSet[] } = {}) {
-  const calls = { onLog: vi.fn(), onLogCardio: vi.fn(), onPlanChange: vi.fn(), onAddBelow: vi.fn(), onRemove: vi.fn(), onBigScreen: vi.fn() }
+  const calls = { onLog: vi.fn(), onLogCardio: vi.fn(), onPlanChange: vi.fn(), onAddBelow: vi.fn(), onRemove: vi.fn() }
   render(
     <WorkoutMode
       plan={plan}
@@ -18,7 +18,7 @@ function renderMode({ plan = [run], sets = [] }: { plan?: PlanItem[]; sets?: Wor
       muscleOf={(id) => (id === 9 ? 'Cardio' : 'Chest')}
       renderSet={(set) => <div key={set.id}>logged {set.durationSec}</div>}
       isCardio={(id) => id === 9}
-      gearFor={(item) => gearOf({ id: item.exerciseId, name: item.name, bodyweight: item.bodyweight })}
+      gearFor={(item) => gearOf(item)}
       {...calls}
     />,
   )
