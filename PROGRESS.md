@@ -864,3 +864,11 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
   Gerçek telefonda denenmedi.
 - **APK 2.2** (versionCode 4): emülatörde 2.0 üstüne kuruldu, eski set duruyor; set kaydı, kilo yazma, sayaç,
   hareket ekleme ve bitirme internetsiz çalışıyor.
+
+### Büyük set ekranı kaldırıldı (aynı dal, 2026-12-27)
+
+- Behlül tekrarı kaydırarak seçmek istemedi: `pages/setscreen/` ve ona ait stiller, metinler silindi. Antrenmanın tek yolu liste.
+- Kiloya ya da tekrara tek dokunuş klavyeyi açıyor ve yazılan, eski sayının yerine geçiyor (`Stepper` `typing`).
+- Ekranın açık kalması (`useWakeLock`) listeye taşındı. "Ekipman seç" penceresi de gitti; −/+ adımı katalogdan geliyor (`lib/plates.ts`).
+- **Doğrulama:** web testleri, tsc, lint; WebKit 360×800 ve 375×667: boş antrenman, üç hareket, yazarak set kaydı, bitirme.
+- `LiftLog-2.2.apk` bu değişiklikten önce derlendi: menüsünde "Büyük ekranda yap" hâlâ var.
