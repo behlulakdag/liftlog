@@ -11,8 +11,13 @@ let audioContext: AudioContext | null = null
  * (e.g. saving a set) to unlock audio before the rest timer needs it.
  */
 export function unlockAudio() {
-  audioContext ??= new AudioContext()
-  if (audioContext.state === 'suspended') void audioContext.resume()
+  // Runs right before a set is saved: a phone without sound must lose the beep, never the set
+  try {
+    audioContext ??= new AudioContext()
+    if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {})
+  } catch {
+    audioContext = null
+  }
 }
 
 export function beep(times = 3) {

@@ -841,3 +841,34 @@ yüzünden her yeni istek limiter'dan geçiyor ve sonuçlar saklanıp tembelce y
 
 **Sıradaki adımlar:**
 1. Neon panelinde kota/durum kontrolü; veritabanı açılınca Render'da `liftlog-api` → Manual Deploy.
+
+## 2026-12-24 — Set kaydı düğmeyle, 2.1 (`fix/log-a-set-clearly`)
+
+- Geri bildirim: sayaç yok sanılmış, set ağırlığı girilememiş, şablondan antrenmana geçilememiş. Hepsi vardı ama görünmüyordu.
+- Tekrar sayısına dokunmak artık yalnızca seçiyor; "1. seti kaydet · 50 kg × 10" düğmesi kaydediyor ve sayacı başlatıyor.
+  Ağırlık boşsa düğme klavyeyi açıyor. Biten her setin kartında kilosu ve tekrarı yazıyor.
+- "Dinlenme 1:30" düğmesi set kaydetmeden de sayacı başlatıyor.
+- Şablonda büyük düğme "Antrenmana başla"; Rutinler listesinde her rutinin "Başla" düğmesi var. Şablona yeniden başlamak kopya eklemiyor.
+- Ses sistemi olmayan cihazda set kaydı durmuyor.
+- Emülatörde 2.0 üstüne 2.1 kurulumu (veri korunuyor), WebKit'te 360×800 ve 375×667 denendi.
+
+### Antrenman yeniden tek liste (aynı dal)
+
+- Behlül eski düzeni istedi: bütün hareketler tek sayfada, setler ✓ ile kaydediliyor (`pages/WorkoutMode.tsx`).
+  "+ Hareket" hem üst çubukta (kaydırınca da görünür) hem listenin sonunda.
+- Üstüne eklenenler: siyah görünüm, büyük rakamlı sayaç, ekipmana göre −/+ adımı, boş ağırlıkta klavyenin kendiliğinden
+  açılması, menüden elle dinlenme. Tek hareketlik büyük ekran duruyor: hareketin ⋮ menüsü → "Büyük ekranda yap".
+- **Bulunan hata:** WebKit, ekrandan uzun antrenman sayfasına geçiş animasyonuyla girerken çöküyordu. Antrenmana giden
+  üç yoldan `viewTransition` kaldırıldı. Windows'taki WebKit'te görüldü, iPhone'da olup olmadığı bilinmiyor.
+- **Doğrulama:** web 653 test, tsc, lint; WebKit'te 360×800 ve 375×667, şablonla ve boş antrenmanla.
+  Gerçek telefonda denenmedi.
+- **APK 2.2** (versionCode 4): emülatörde 2.0 üstüne kuruldu, eski set duruyor; set kaydı, kilo yazma, sayaç,
+  hareket ekleme ve bitirme internetsiz çalışıyor.
+
+### Büyük set ekranı kaldırıldı (aynı dal, 2026-12-27)
+
+- Behlül tekrarı kaydırarak seçmek istemedi: `pages/setscreen/` ve ona ait stiller, metinler silindi. Antrenmanın tek yolu liste.
+- Kiloya ya da tekrara tek dokunuş klavyeyi açıyor ve yazılan, eski sayının yerine geçiyor (`Stepper` `typing`).
+- Ekranın açık kalması (`useWakeLock`) listeye taşındı. "Ekipman seç" penceresi de gitti; −/+ adımı katalogdan geliyor (`lib/plates.ts`).
+- **Doğrulama:** web testleri, tsc, lint; WebKit 360×800 ve 375×667: boş antrenman, üç hareket, yazarak set kaydı, bitirme.
+- `LiftLog-2.2.apk` bu değişiklikten önce derlendi: menüsünde "Büyük ekranda yap" hâlâ var.

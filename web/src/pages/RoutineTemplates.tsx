@@ -63,7 +63,7 @@ function TemplateCard({ template, onSelect }: { template: RoutineTemplate; onSel
 
 /**
  * One template up close: its exercises (resolved against the user's own list), then "Add to my routines"
- * or "Add and start". startDate is the day "Add and start" logs the workout on; the phone's date by default.
+ * or starts it right away. startDate is the day that start logs the workout on; the phone's date by default.
  */
 export function TemplatePreview({
   template,
@@ -96,7 +96,9 @@ export function TemplatePreview({
     if (busy || !input) return
     setBusy(andStart ? 'starting' : 'adding')
     try {
-      const routine = created ?? (await api.createRoutine(input))
+      // Starting the same template next week must not leave a second copy of it in the list
+      const existing = andStart ? queryClient.getQueryData<Routine[]>(queryKeys.routines)?.find((routine) => routine.name === input.name) : undefined
+      const routine = created ?? existing ?? (await api.createRoutine(input))
       setCreated(routine)
       await queryClient.invalidateQueries({ queryKey: queryKeys.routines })
       if (andStart) {
@@ -159,12 +161,15 @@ export function TemplatePreview({
         </>
       )}
 
-      <button className="btn btn-primary btn-block" onClick={() => add(false)} disabled={!input || busy !== null} data-testid="template-add">
-        {busy === 'adding' ? <span className="spinner small" /> : t.addToRoutines}
-      </button>
-      <button className="btn btn-tonal btn-block" onClick={() => add(true)} disabled={!input || busy !== null} data-testid="template-add-start">
-        {busy === 'starting' ? <span className="spinner small" /> : t.addAndStart}
-      </button>
+      {/* Starting comes first: with "add" as the loud button people saved the template and never reached a workout */}
+      <div className="sheet-actions">
+        <button className="btn btn-primary btn-block big-btn" onClick={() => add(true)} disabled={!input || busy !== null} data-testid="template-add-start">
+          {busy === 'starting' ? <span className="spinner small" /> : t.startWorkout}
+        </button>
+        <button className="btn btn-text btn-block" onClick={() => add(false)} disabled={!input || busy !== null} data-testid="template-add">
+          {busy === 'adding' ? <span className="spinner small" /> : t.addOnly}
+        </button>
+      </div>
     </div>
   )
 }

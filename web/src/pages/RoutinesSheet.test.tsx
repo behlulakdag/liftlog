@@ -37,6 +37,7 @@ function renderSheet(routines: Routine[]) {
     'POST /api/v1/routines': (body) => jsonResponse(201, { id: 6, ...(body as object) }),
     'POST /api/v1/routines/6/start': () => jsonResponse(201, { id: 42, workoutDate: todayIso(), notes: 'Push', totalVolumeKg: 0, sets: [], routineId: 6 }),
     'PUT /api/v1/routines/5': (body) => jsonResponse(200, { id: 5, ...(body as object) }),
+    'POST /api/v1/routines/5/start': () => jsonResponse(201, { id: 43, workoutDate: todayIso(), notes: 'Push A', totalVolumeKg: 0, sets: [], routineId: 5 }),
     'DELETE /api/v1/routines/5': () => {
       current = []
       return jsonResponse(204, undefined)
@@ -84,6 +85,13 @@ describe('RoutinesSheet', () => {
   it('lists routines with a sets × reps summary', async () => {
     renderSheet([push])
     expect(await screen.findByText('Bench Press 3×8 · Barbell Row 3×10')).toBeInTheDocument()
+  })
+
+  it('starts a workout straight from the list', async () => {
+    const { onClose, user } = renderSheet([push])
+    await user.click(await screen.findByRole('button', { name: t.startRoutineNamed('Push A') }))
+    expect(await screen.findByText('opened workout 43')).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalled()
   })
 
   it('needs a name and at least one exercise before creating', async () => {
@@ -221,6 +229,16 @@ describe('RoutinesSheet', () => {
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/api/v1/routines', '/api/v1/routines/6/start'])
     expect(calls.find((c) => c.path === '/api/v1/routines/6/start')?.body).toEqual({ workoutDate: todayIso() })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('starts the routine made from a template earlier instead of adding a copy', async () => {
+    const { calls, user } = renderSheet([{ ...push, name: t.templateNames.upperA }])
+    await screen.findByRole('button', { name: t.startRoutineNamed(t.templateNames.upperA) })
+    await user.click(screen.getByRole('button', { name: t.templateNames.upperA }))
+    await waitFor(() => expect(screen.getByTestId('template-add-start')).toBeEnabled())
+    await user.click(screen.getByTestId('template-add-start'))
+    expect(await screen.findByText('opened workout 43')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/api/v1/routines/5/start'])
   })
 
   it('cannot add a template when none of its exercises exist', async () => {

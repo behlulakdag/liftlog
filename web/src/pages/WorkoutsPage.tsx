@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useViewTransitionState } from 'react-router'
+import { Link } from 'react-router'
 import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
 import type { Routine, WeeklyVolume, WorkoutSummary } from '../api/types'
@@ -258,18 +258,16 @@ function TemplateStrip({ onSelect }: { onSelect: (template: RoutineTemplate) => 
 
 function WorkoutCard({ workout, index }: { workout: WorkoutSummary; index: number }) {
   const to = `/workouts/${workout.id}`
-  // Only the tapped row gets the shared name, so it morphs into the detail page's summary card
-  const opening = useViewTransitionState(to)
   return (
+    // No view transition: WebKit crashes on it when the workout is taller than the screen
     <Link
-      viewTransition
       to={to}
       className="workout-card"
       // Stagger the entrance of the first few rows; later pages appear immediately
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
       draggable={false}
     >
-      <div className="workout-card-body" style={{ viewTransitionName: opening ? 'workout-hero' : undefined }}>
+      <div className="workout-card-body">
         <div className="workout-card-text">
           <h3 className="workout-card-title">{workout.notes ?? t.untitledWorkout}</h3>
           <span className="workout-card-meta">

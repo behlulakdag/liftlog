@@ -15,8 +15,8 @@ function preferredSeconds() {
 
 /**
  * Countdown started after each saved set. It keeps an absolute end time instead of counting ticks, so it stays
- * correct when the phone locks or the tab is throttled. The set screen draws it large through RestClockContext;
- * on every other screen it floats above the page (the stylesheet hides the floating one on the set screen).
+ * correct when the phone locks or the tab is throttled. It floats above
+ * every page.
  */
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [endsAt, setEndsAt] = useState<number | null>(null)
@@ -81,8 +81,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => ({ start, stop }), [start, stop])
   const running = endsAt !== null && !finished
   const clock = useMemo(
-    () => ({ secondsLeft: running ? remainingSeconds : null, justEnded: finished, adjust }),
-    [running, remainingSeconds, finished, adjust],
+    () => ({ secondsLeft: running ? remainingSeconds : null, length: total, justEnded: finished, adjust }),
+    [running, remainingSeconds, total, finished, adjust],
   )
 
   return (
@@ -90,11 +90,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       <RestClockContext.Provider value={clock}>{children}</RestClockContext.Provider>
       {endsAt !== null && (
         <div className={finished ? 'rest-timer done' : 'rest-timer'} role="timer" aria-live="polite">
-          <div className="rest-ring" style={{ '--progress': Math.min(1, progress) } as CSSProperties}>
-            <span className="num">{finished ? '✓' : formatClock(remainingSeconds)}</span>
-          </div>
+          <span className="rest-line" style={{ '--progress': Math.min(1, progress) } as CSSProperties} aria-hidden />
+          {finished ? <span className="rest-label">{t.restDone}</span> : <span className="rest-clock num">{formatClock(remainingSeconds)}</span>}
           <div className="rest-body">
-            <span className="rest-label">{finished ? t.restDone : t.restTimer}</span>
             {!finished && (
               <div className="rest-actions">
                 <button onClick={() => adjust(-STEP_SECONDS)} aria-label="-15s">

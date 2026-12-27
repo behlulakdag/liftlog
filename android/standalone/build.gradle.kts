@@ -20,8 +20,8 @@ android {
         applicationId = "com.behlul.liftlog.web"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "2.2"
     }
 
     sourceSets["main"].assets.directories.add(webFiles.path)

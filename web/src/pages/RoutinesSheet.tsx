@@ -4,6 +4,7 @@ import { api } from '../api/endpoints'
 import { queryKeys } from '../api/queryKeys'
 import type { Routine, RoutineExercise } from '../api/types'
 import { DragHandle } from '../components/DragHandle'
+import { PencilIcon } from '../components/Icons'
 import { Sheet } from '../components/Sheet'
 import { ErrorState } from '../components/StateViews'
 import { Stepper } from '../components/Stepper'
@@ -27,6 +28,7 @@ import {
 import type { RoutineTemplate } from '../lib/routineTemplates'
 import { TemplateCards, TemplatePreview } from './RoutineTemplates'
 import { ExercisePicker } from './ExercisePicker'
+import { useStartRoutine } from './useStartRoutine'
 
 interface Draft {
   /** null while creating a new routine */
@@ -59,6 +61,7 @@ function RoutineList({ onEdit, onPickTemplate, onClose }: { onEdit: (draft: Draf
   const confirm = useConfirm()
   const routines = useQuery({ queryKey: queryKeys.routines, queryFn: api.routines })
   const [deleting, setDeleting] = useState<number | null>(null)
+  const { start, startingId } = useStartRoutine(onClose)
 
   const remove = async (routine: Routine) => {
     if (!(await confirm({ item: routine.name, message: t.deleteRoutineConsequence }))) return
@@ -96,8 +99,18 @@ function RoutineList({ onEdit, onPickTemplate, onClose }: { onEdit: (draft: Draf
                 onClick={() => onEdit({ id: routine.id, name: routine.name, exercises: mergeDuplicates(routine.exercises) })}
                 aria-label={`${t.editRoutine}: ${routine.name}`}
               >
-                <strong>{routine.name}</strong>
+                <strong>
+                  {routine.name} <PencilIcon size={14} />
+                </strong>
                 <span className="routine-item-summary">{routineSummary(routine.exercises)}</span>
+              </button>
+              <button
+                className="btn btn-primary routine-item-start"
+                onClick={() => void start(routine)}
+                disabled={startingId !== null}
+                aria-label={t.startRoutineNamed(routine.name)}
+              >
+                {startingId === routine.id ? <span className="spinner small" /> : t.startNow}
               </button>
               <button
                 className="icon-btn routine-item-delete"

@@ -38,7 +38,8 @@ export function NewWorkoutSheet({ routines = [], offerTemplates = false, onClose
       const workout = await api.createWorkout(date, name, plan)
       await queryClient.invalidateQueries({ queryKey: queryKeys.workouts })
       onClose()
-      navigate(`/workouts/${workout.id}`, { viewTransition: true })
+      // No view transition here: WebKit's page process crashed animating into a workout list taller than the screen
+      navigate(`/workouts/${workout.id}`)
     } catch (error) {
       toast({ message: errorMessage(error) })
       setBusy(null)
@@ -97,7 +98,7 @@ export function NewWorkoutSheet({ routines = [], offerTemplates = false, onClose
           <textarea id="workout-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <button className="btn btn-primary btn-block" onClick={() => create(null)} disabled={busy !== null} data-testid="create-workout">
-          {busy === 'creating' ? <span className="spinner small" /> : t.create}
+          {busy === 'creating' ? <span className="spinner small" /> : t.beginWorkout}
         </button>
 
         {templates.length > 0 && (

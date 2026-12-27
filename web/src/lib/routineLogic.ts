@@ -1,9 +1,8 @@
 import type { PlanEntryInput, PlanItem, RoutineExercise, RoutineInput, WorkoutSet } from '../api/types'
+import { formatLoad } from './format'
 import { groupByExercise } from './workoutLogic'
 
 // Pure logic for routines and the workout screen, kept apart from the components so it can be unit-tested.
-
-const MAX_WEIGHT_KG = 9999.99
 
 export const ROUTINE_NAME_MAX = 60
 export const ROUTINE_MAX_REPS = 100
@@ -128,13 +127,6 @@ export function cascadeEdit(
   return next
 }
 
-/** ± on the weight: never below 0, rounded to 2 decimals so 0.1 + 0.2 style float noise never shows. */
-export function stepWeight(weight: string, deltaKg: number): string {
-  const current = Number(weight)
-  const base = Number.isFinite(current) ? current : 0
-  return String(Math.min(MAX_WEIGHT_KG, Math.max(0, Math.round((base + deltaKg) * 100) / 100)))
-}
-
 /** "Bench Press 3×8 · Row 3×10" */
 export function routineSummary(exercises: Pick<RoutineExercise, 'name' | 'sets' | 'targetReps'>[]): string {
   return exercises.map((e) => `${e.name} ${e.sets}×${e.targetReps}`).join(' · ')
@@ -190,4 +182,17 @@ export function validateRoutine(name: string, exercises: RoutineExercise[]): { i
     },
     errors,
   }
+}
+
+/** "80 kg × 8 · 8 · 6", with the weight repeated only where it changes: "80 kg × 8 · 85 kg × 6" */
+export function lastSetsText(item: Pick<PlanItem, 'lastSets' | 'bodyweight'>): string {
+  return item.lastSets
+    .map((set, i) => (i > 0 && item.lastSets[i - 1].weightKg === set.weightKg ? String(set.reps) : `${formatLoad(set.weightKg, item.bodyweight)} × ${set.reps}`))
+    .join(' · ')
+}
+
+/** ± on the reps: at least 1, since a set of 0 reps is not a set. */
+export function stepReps(reps: string, delta: number): string {
+  const current = Number(reps)
+  return String(Math.min(ROUTINE_MAX_REPS * 10, Math.max(1, (Number.isFinite(current) ? Math.round(current) : 0) + delta)))
 }

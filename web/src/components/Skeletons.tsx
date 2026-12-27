@@ -59,18 +59,20 @@ export function SetListSkeleton() {
   )
 }
 
-/** The set screen before its data is there: the exercise on top, the two big numbers, the button at the bottom */
+/** A workout before its data is there: the name, then exercises with their set rows */
 export function DetailSkeleton() {
   return (
     <SkeletonFrame>
-      <div className="skeleton-set-screen">
-        <Bone width="55%" height={30} />
-        <Bone width="35%" height={16} />
-        <div className="skeleton-numbers">
-          <Bone width="44%" height={108} />
-          <Bone width="30%" height={108} />
-        </div>
-        <Bone width="100%" height={68} />
+      <div className="skeleton-workout">
+        <Bone width="60%" height={40} />
+        {[0, 1].map((exercise) => (
+          <div key={exercise} className="skeleton-exercise">
+            <Bone width="45%" height={24} />
+            <Bone width="100%" height={46} />
+            <Bone width="100%" height={46} />
+            <Bone width="100%" height={46} />
+          </div>
+        ))}
       </div>
     </SkeletonFrame>
   )

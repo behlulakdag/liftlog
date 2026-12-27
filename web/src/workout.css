@@ -1,0 +1,240 @@
+/* A workout as a list, and the overview at its end, on plain black. */
+
+/* ---------- Shared bits ---------- */
+.quiet-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+
+.quiet-btn:disabled {
+  opacity: 0.5;
+}
+
+.big-btn {
+  min-height: 68px;
+  border-radius: var(--radius-l);
+  font: 700 26px/1 var(--font-display);
+}
+
+/* ---------- Overview ---------- */
+.overview {
+  padding: 4px 0 24px;
+}
+
+.overview-date,
+.overview-totals {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.overview-headline {
+  margin: 12px 0 14px;
+  font: 700 58px/0.98 var(--font-display);
+  letter-spacing: -1px;
+  text-wrap: balance;
+}
+
+.overview-headline[data-length='long'] {
+  font-size: 46px;
+}
+
+.overview-list {
+  margin: 26px 0 30px;
+  padding: 0;
+  list-style: none;
+}
+
+.overview-list button {
+  width: 100%;
+  padding: 10px 0;
+  text-align: left;
+}
+
+.overview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.overview-row strong {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.overview-change {
+  flex: none;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.overview-change.better {
+  color: var(--text);
+}
+
+.overview-sets {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.overview-quiet {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+/* ---------- The workout as a list ---------- */
+.top-bar.training {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 0 -4px;
+  padding: calc(var(--safe-top) + 8px) 4px 8px;
+  background: var(--bg);
+}
+
+.top-bar-add {
+  min-height: 40px;
+  margin-right: 10px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--surface-highest);
+  font-weight: 600;
+}
+
+.training-head {
+  margin-bottom: 22px;
+}
+
+.training-head h1 {
+  margin: 4px 0 6px;
+  font: 700 42px/1 var(--font-display);
+  text-wrap: balance;
+}
+
+.training-head p {
+  margin: 0;
+}
+
+.plan-card-title {
+  font: 700 25px/1.1 var(--font-display);
+}
+
+.plan-meta {
+  margin: 2px 0 6px;
+  font-size: 14px;
+}
+
+.plan-progress {
+  color: var(--text-muted);
+}
+
+.rest-actions {
+  margin-left: auto;
+}
+
+.plan-card.done .plan-card-title {
+  color: var(--text-muted);
+}
+
+/* Rows: a hairline between sets instead of a dashed box around each */
+.planned-row {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--outline-variant);
+  border-radius: 0;
+}
+
+.planned-row.open {
+  margin: 6px 0;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-m);
+}
+
+.planned-row-main {
+  padding: 6px 0 6px 4px;
+}
+
+.planned-row.open .planned-row-main {
+  padding: 6px 8px;
+}
+
+.set-number.planned {
+  border: 0;
+}
+
+.planned-value {
+  border-bottom: 0;
+  text-decoration: underline dotted 2px var(--outline);
+  text-underline-offset: 5px;
+}
+
+.planned-value:first-of-type {
+  flex: 0 1 auto;
+}
+
+.planned-value.reps {
+  margin-right: auto;
+}
+
+.planned-row:not(.next, .open) .planned-value {
+  color: var(--text-muted);
+}
+
+.tick-btn {
+  width: 56px;
+  height: 46px;
+  margin: 0;
+  background: var(--surface-high);
+  color: var(--text);
+  font-size: 22px;
+}
+
+.planned-row.next .tick-btn,
+.planned-row.open .tick-btn {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.done-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 18px 4px 4px;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--bg);
+  text-align: left;
+}
+
+.done-row strong {
+  flex: 1;
+  padding: 0 6px;
+  font: 600 24px/1 var(--font-display);
+}
+
+.done-row.new {
+  animation: set-in 0.45s var(--ease-out);
+}
+
+.set-number {
+  min-width: 22px;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.workout-add-exercise {
+  margin-bottom: 14px;
+}
+
+/* Room to scroll the last buttons out from under the rest timer */
+.page:has(.training-head) {
+  padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 120px);
+}
